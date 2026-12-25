@@ -21,6 +21,11 @@ export const lausanne = localfont({
   variable: "--font-lausanne",
 });
 
+export const geist = localfont({
+  src: "../public/fonts/Geist-Variable.woff2",
+  weight: "100 900",
+});
+
 export const poppins = Poppins({
   weight: ["100", "200", "300", "400", "500", "600", "700", "800", "900"],
   style: ["normal", "italic"],

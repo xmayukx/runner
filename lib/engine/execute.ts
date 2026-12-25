@@ -24,7 +24,14 @@ export async function executeRun(runId: string, lastAttempt: boolean, send: Send
   let failed = false;
   let retry = false;
 
-  for (const [position, step] of planSteps(flow.nodes, flow.edges).entries()) {
+  const plan = planSteps(flow.nodes, flow.edges);
+  // recorded up front so the activity view can show what is still to come
+  await db.runStep.createMany({
+    data: plan.map((s, position) => ({ runId, nodeId: s.id, type: s.type, position, status: "waiting" })),
+    skipDuplicates: true,
+  });
+
+  for (const [position, step] of plan.entries()) {
     const record = (status: string, detail: string | null, charged = false) =>
       db.runStep.upsert({
         where: { runId_nodeId: { runId, nodeId: step.id } },
@@ -112,6 +119,10 @@ export async function abandonRun(runId: string) {
     where: { runId, status: "sending" },
     data: { status: "failed", detail: "The job stopped before finishing" },
   });
+  await db.runStep.updateMany({
+    where: { runId, status: "waiting" },
+    data: { status: "skipped", detail: "The job stopped before reaching this step" },
+  });
   await db.run.update({ where: { id: runId }, data: { status: "failed", finishedAt: new Date() } });
 }
 
@@ -123,7 +134,7 @@ type Flow = {
 };
 
 /** The send to perform, or the reason this block does nothing. */
-async function actionFor(type: string, userId: string, flow: Flow, send: Senders) {
+export async function actionFor(type: string, userId: string, flow: Flow, send: Senders) {
   if (type === "Discord") {
     const hook = await db.discordWebhook.findFirst({ where: { userId } });
     if (!hook) return "Discord is not connected";

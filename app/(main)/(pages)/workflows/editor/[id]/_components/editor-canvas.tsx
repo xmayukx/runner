@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   addEdge,
   applyNodeChanges,
@@ -7,9 +7,9 @@ import {
   Background,
   Connection,
   Controls,
+  BackgroundVariant,
   Edge,
   EdgeChange,
-  MiniMap,
   NodeChange,
   ReactFlow,
   ReactFlowInstance,
@@ -19,18 +19,19 @@ import "@xyflow/react/dist/style.css";
 import { EditorCanvasCardType, EditorNodeType } from "@/lib/types";
 import { useEditor } from "@/providers/editor-provider";
 import EditorCanvasCardSingle from "./editor-canvas-card-single";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable";
+import { isActive, useActivity } from "@/components/activity/use-activity";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { ArrowLeft, PanelRight } from "lucide-react";
+import Link from "next/link";
+import { NodeStatus } from "./activity-context";
 import { useToast } from "@/hooks/use-toast";
 import { usePathname } from "next/navigation";
 import { v4 } from "uuid";
 import { EditorCanvasDefaultCardTypes } from "@/lib/constants";
-import FlowInstance from "./flow-instance";
 import EditorCanvasSidebar from "./editor-canvas-sidebar";
 import { onGetNodesEdges } from "../../../_actions/workflow-connections";
+import { onCreateNodeEdges, onFlowPublish } from "../_actions/workflow-connections";
 type Props = {};
 
 const initialNodes: EditorNodeType[] = [];
@@ -42,7 +43,7 @@ const EditorCanvas = (props: Props) => {
   const { dispatch, state } = useEditor();
   const [nodes, setNodes] = useState(initialNodes);
   const [edges, setEdges] = useState(initialEdges);
-  const [isWorkFlowLoading, setIsWorkFlowLoading] = useState<boolean>(false);
+  const [isWorkFlowLoading, setIsWorkFlowLoading] = useState<boolean>(true);
   const [reactFlowInstance, setReactFlowInstance] =
     useState<
       ReactFlowInstance<Node, { id: string; source: string; target: string }>
@@ -178,110 +179,179 @@ const EditorCanvas = (props: Props) => {
     [],
   );
 
-  const onGetWorkFlow = async () => {
-    setIsWorkFlowLoading(true);
-    const response = await onGetNodesEdges(pathname.split("/").pop()!);
-    if (response) {
-      setEdges(JSON.parse(response.edges!));
-      setNodes(JSON.parse(response.nodes!));
-      setIsWorkFlowLoading(false);
+  const id = pathname.split("/").pop()!;
+  const [name, setName] = useState("Workflow");
+  const [published, setPublished] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [panel, setPanel] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // nothing is saved until the workflow has loaded, or a blank canvas would overwrite it
+  const savedRef = useRef<string | null>(null);
+  const { data: activity, error: activityError } = useActivity();
+
+  const snapshot = useMemo(
+    () =>
+      JSON.stringify([
+        nodes.map(({ id, type, position, data }) => ({ id, type, position, data })),
+        edges,
+      ]),
+    [nodes, edges],
+  );
+
+  const save = useCallback(async () => {
+    if (savedRef.current === null || savedRef.current === snapshot) return true;
+    setSaveState("saving");
+    const [savedNodes, savedEdges] = JSON.parse(snapshot);
+    const flowPath = savedEdges.flatMap((edge: any) =>
+      savedNodes.filter((n: any) => n.id === edge.target).map((n: any) => n.type),
+    );
+    try {
+      const result = await onCreateNodeEdges(
+        id,
+        JSON.stringify(savedNodes),
+        JSON.stringify(savedEdges),
+        JSON.stringify(flowPath),
+      );
+      if (!result) throw new Error("Not saved");
+      savedRef.current = snapshot;
+      setSaveState("saved");
+      return true;
+    } catch {
+      setSaveState("error");
+      return false;
     }
-    setIsWorkFlowLoading(false);
+  }, [id, snapshot]);
+
+  useEffect(() => {
+    if (savedRef.current === null || savedRef.current === snapshot) return;
+    setSaveState("saving");
+    const timer = setTimeout(save, 700);
+    return () => clearTimeout(timer);
+  }, [snapshot, save]);
+
+  const onToggle = async (next: boolean) => {
+    setPublishing(true);
+    try {
+      if (!(await save())) throw new Error("Not saved");
+      const result = await onFlowPublish(id, next);
+      if (result.ok) setPublished(next);
+      toast({
+        title: result.ok ? (next ? "Workflow on" : "Workflow off") : "Not turned on",
+        description: result.message,
+      });
+    } catch {
+      toast({ title: "Something went wrong", description: "Please try again." });
+    }
+    setPublishing(false);
   };
 
   useEffect(() => {
-    onGetWorkFlow();
-  }, []);
+    setPanel(window.innerWidth >= 1000);
+    onGetNodesEdges(id)
+      .then((flow) => {
+        if (!flow) throw new Error("Not found");
+        const loadedNodes: EditorNodeType[] = JSON.parse(flow.nodes || "[]");
+        const loadedEdges = JSON.parse(flow.edges || "[]");
+        savedRef.current = JSON.stringify([
+          loadedNodes.map(({ id, type, position, data }) => ({ id, type, position, data })),
+          loadedEdges,
+        ]);
+        setName(flow.name);
+        setPublished(!!flow.publish);
+        setNodes(loadedNodes);
+        setEdges(loadedEdges);
+      })
+      .catch(() => setLoadFailed(true))
+      .finally(() => setIsWorkFlowLoading(false));
+  }, [id]);
+
+  const run = activity?.runs.find((r) => r.workflowId === id);
+  const showRun = !!run && (isActive(run.status) || Date.now() - new Date(run.createdAt).getTime() < 15_000);
+  const nodeStatus = useMemo(() => {
+    const status: Record<string, string> = {};
+    if (showRun) for (const step of run!.steps) status[step.nodeId] = step.status;
+    return status;
+  }, [run, showRun]);
+  const shownEdges = edges.map((edge) => ({ ...edge, animated: nodeStatus[edge.target] === "sending" }));
 
   return (
-    <ResizablePanelGroup direction="horizontal">
-      <ResizablePanel defaultSize={70}>
-        <div className="flex h-full items-center justify-center">
-          <div
-            style={{ width: "100%", height: "100%", paddingBottom: "70px" }}
-            className="relative"
+    <NodeStatus.Provider value={nodeStatus}>
+      <div className="flex h-full min-h-0 flex-col">
+        <header className="flex h-16 shrink-0 items-center gap-3 border-b bg-side px-3">
+          <Link
+            href="/workflows"
+            aria-label="Back to workflows"
+            className="grid size-9 place-items-center rounded-lg border text-muted-foreground hover:text-foreground"
           >
+            <ArrowLeft className="size-4" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-sm font-semibold">{name}</h1>
+            <p role="status" className={cn("text-xs text-muted-foreground", saveState === "error" && "text-destructive")}>
+              {saveState === "saving" ? "Saving" : saveState === "error" ? "Not saved. Edit again to retry." : "Saved automatically"}
+            </p>
+          </div>
+          <label className="flex h-9 items-center gap-2.5 rounded-lg border px-3 text-sm">
+            {publishing ? "Working" : published ? "On" : "Off"}
+            <Switch
+              checked={published}
+              disabled={publishing || isWorkFlowLoading || loadFailed}
+              onCheckedChange={onToggle}
+              className="data-[state=checked]:bg-sun"
+            />
+          </label>
+          <button
+            onClick={() => setPanel((open) => !open)}
+            aria-label={panel ? "Hide panel" : "Show panel"}
+            aria-pressed={panel}
+            className="grid size-9 place-items-center rounded-lg border text-muted-foreground hover:text-foreground"
+          >
+            <PanelRight className="size-4" />
+          </button>
+        </header>
+        <div className="flex min-h-0 flex-1">
+          <div className="relative min-w-0 flex-1">
             {isWorkFlowLoading ? (
-              <div className="absolute flex h-full w-full items-center justify-center">
-                <svg
-                  aria-hidden="true"
-                  className="inline h-8 w-8 animate-spin fill-blue-600 text-gray-200 dark:text-gray-600"
-                  viewBox="0 0 100 101"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
-                    fill="currentColor"
-                  />
-                  <path
-                    d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
-                    fill="currentFill"
-                  />
-                </svg>
-              </div>
+              <p className="grid h-full place-items-center text-sm text-muted-foreground">Loading workflow</p>
+            ) : loadFailed ? (
+              <p role="alert" className="grid h-full place-items-center text-sm text-destructive">
+                Could not load this workflow. Reload the page.
+              </p>
             ) : (
               <ReactFlow
-                className="w-[300px]"
+                colorMode="dark"
                 onDrop={onDrop}
                 onDragOver={onDragOver}
                 nodes={state.editor.elements}
                 onNodesChange={onNodesChange}
-                edges={edges}
+                edges={shownEdges}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
                 onInit={setReactFlowInstance}
                 fitView
+                fitViewOptions={{ maxZoom: 1 }}
                 onEdgeDoubleClick={onEdgeDoubleClick}
-                onClick={handleClickCanvas}
+                onPaneClick={handleClickCanvas}
                 nodeTypes={nodeTypes}
+                style={{ "--xy-background-color": "hsl(var(--background))" } as React.CSSProperties}
               >
-                <Controls position="top-left" className=" text-black" />
-                <MiniMap
-                  position="bottom-left"
-                  className="!bg-background"
-                  zoomable
-                  pannable
-                />
-                <Background
-                  //@ts-ignore
-                  variant="dots"
-                  gap={20}
-                  size={1}
-                />
+                <Controls position="bottom-right" />
+                <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
               </ReactFlow>
             )}
           </div>
-        </div>
-      </ResizablePanel>
-      <ResizableHandle />
-      <ResizablePanel defaultSize={40} className="relative sm:block">
-        {isWorkFlowLoading ? (
-          <div className="absolute flex h-full w-full items-center justify-center">
-            <svg
-              aria-hidden="true"
-              className="inline h-8 w-8 animate-spin fill-blue-600 text-gray-200 dark:text-gray-600"
-              viewBox="0 0 100 101"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
-                fill="currentColor"
-              />
-              <path
-                d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
-                fill="currentFill"
-              />
-            </svg>
+          <div className={cn("w-[360px] shrink-0 border-l bg-side", !panel && "hidden")}>
+            <EditorCanvasSidebar
+              nodes={nodes}
+              activity={activity}
+              activityError={activityError}
+              onCloseSettings={handleClickCanvas}
+            />
           </div>
-        ) : (
-          <FlowInstance edges={edges} nodes={nodes}>
-            <EditorCanvasSidebar nodes={nodes} />
-          </FlowInstance>
-        )}
-      </ResizablePanel>
-    </ResizablePanelGroup>
+        </div>
+      </div>
+    </NodeStatus.Provider>
   );
 };
 

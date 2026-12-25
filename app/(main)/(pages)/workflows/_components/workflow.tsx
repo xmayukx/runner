@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import Image from "next/image";
 import Link from "next/link";
-import React from "react";
+import React, { useState } from "react";
 import { onFlowPublish } from "../editor/[id]/_actions/workflow-connections";
 import { toast } from "@/hooks/use-toast";
 
@@ -21,23 +21,22 @@ type Props = {
 };
 
 export default function Workflow({ name, id, description, publish }: Props) {
-  const onPublishFlow = async (event: any) => {
-    const response = await onFlowPublish(
-      id,
-      event.target.ariaChecked === "false",
-    );
-    if (response)
-      if (response.message === "true") {
-        return toast({
-          title: "Flow Published",
-          description: "Your flow has been published",
-        });
-      } else {
-        return toast({
-          title: "Flow Unpublished",
-          description: "Your flow has been unpublished",
-        });
-      }
+  const [on, setOn] = useState(!!publish);
+  const [busy, setBusy] = useState(false);
+
+  const onPublishFlow = async (next: boolean) => {
+    setBusy(true);
+    try {
+      const result = await onFlowPublish(id, next);
+      if (result.ok) setOn(next);
+      toast({
+        title: result.ok ? (next ? "Workflow on" : "Workflow off") : "Not turned on",
+        description: result.message,
+      });
+    } catch {
+      toast({ title: "Something went wrong", description: "Please try again." });
+    }
+    setBusy(false);
   };
 
   return (
@@ -74,10 +73,16 @@ export default function Workflow({ name, id, description, publish }: Props) {
         </Link>
       </CardHeader>
       <div className=" flex flex-col item-center gap-2 p-4">
-        <Label htmlFor="airplane-mode" className=" text-muted-foreground">
-          {publish! ? "On" : "Off"}
+        <Label htmlFor={id} className=" text-muted-foreground">
+          {busy ? "Working" : on ? "On" : "Off"}
         </Label>
-        <Switch onClick={onPublishFlow} defaultChecked={publish!} />
+        <Switch
+          id={id}
+          checked={on}
+          disabled={busy}
+          onCheckedChange={onPublishFlow}
+          className="data-[state=checked]:bg-sun"
+        />
       </div>
     </Card>
   );

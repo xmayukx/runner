@@ -20,6 +20,9 @@ const config = {
     extend: {
       colors: {
         border: "hsl(var(--border))",
+        side: "hsl(var(--side))",
+        sun: "hsl(var(--sun))",
+        success: "var(--success)",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",

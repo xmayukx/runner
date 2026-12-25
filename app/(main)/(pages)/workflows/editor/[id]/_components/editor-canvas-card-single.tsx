@@ -1,72 +1,48 @@
 "use client";
 import { EditorCanvasCardType } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { useEditor } from "@/providers/editor-provider";
 import { Position, useNodeId } from "@xyflow/react";
-import React, { useMemo } from "react";
-import EditorCanvasIconHelper from "./editor-canvas-card-icon-helper";
+import React, { useContext } from "react";
+import { NodeStatus } from "./activity-context";
 import CustomHandle from "./custom-handle";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import clsx from "clsx";
-
-type Props = {};
+import EditorCanvasIconHelper from "./editor-canvas-card-icon-helper";
 
 function EditorCanvasCardSingle({ data }: { data: EditorCanvasCardType }) {
   const { dispatch, state } = useEditor();
-  const nodeId = useNodeId();
-  const logo = useMemo(() => {
-    return <EditorCanvasIconHelper type={data.type} />;
-  }, [data]);
+  const nodeId = useNodeId()!;
+  const status = useContext(NodeStatus)[nodeId];
+  const selected = state.editor.selectedNode.id === nodeId;
+
   return (
     <>
       {data.type !== "Trigger" && data.type !== "Google Drive" && (
-        <CustomHandle
-          type="target"
-          position={Position.Top}
-          style={{ zIndex: 100 }}
-        />
+        <CustomHandle type="target" position={Position.Top} style={{ zIndex: 100 }} />
       )}
-      <Card
+      <div
         onClick={(e) => {
           e.stopPropagation();
           const val = state.editor.elements.find((node) => node.id === nodeId);
-          if (val) {
-            dispatch({ type: "SELECT_ELEMENT", payload: { element: val } });
-          }
+          if (val) dispatch({ type: "SELECT_ELEMENT", payload: { element: val } });
         }}
-        className="relative max-w-[400px] dark:border-muted-foreground/70"
+        className={cn(
+          "flex w-[280px] items-center gap-3 rounded-2xl border bg-card p-3 text-left shadow-xl shadow-black/40 hover:border-input",
+          selected && "border-primary",
+          status === "succeeded" && "border-success",
+          status === "failed" && "border-destructive",
+          status === "sending" && "border-sun ring-4 ring-sun/20",
+        )}
       >
-        <CardHeader className=" flex flex-row items-center gap-4">
-          <div>{logo}</div>
-          <div>
-            <CardTitle className=" text-md">{data.title}</CardTitle>
-            <CardDescription>
-              <p className=" text-xs text-muted-foreground/50 ">
-                <b className=" text-muted-foreground/80">{nodeId}</b>
-              </p>
-              <p>{data.description}</p>
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <Badge variant={"secondary"} className="absolute right-2 top-2">
-          {data.type}
-        </Badge>
-        <div
-          className={clsx("absolute left-3 top-4 h-2 w-2 rounded-full", {
-            "bg-green-500 filter drop-shadow-[0_0_4px_rgba(34,197,94,0.75)]":
-              Math.random() < 0.6,
-            "bg-orange-500 filter drop-shadow-[0_0_4px_rgba(249,115,22,0.75)]":
-              Math.random() >= 0.6 && Math.random() < 0.8,
-            "bg-red-500 filter drop-shadow-[0_0_4px_rgba(239,68,68,0.75)]":
-              Math.random() >= 0.8,
-          })}
-        ></div>
-      </Card>
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-input bg-accent">
+          <EditorCanvasIconHelper type={data.type} />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">{data.title}</span>
+          <span className="block text-xs text-muted-foreground">
+            {data.type === "Google Drive" ? "When a new file is added" : data.description}
+          </span>
+        </span>
+      </div>
       <CustomHandle type="source" position={Position.Bottom} id="a" />
     </>
   );
