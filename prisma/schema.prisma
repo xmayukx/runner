@@ -56,10 +56,12 @@ model DiscordWebhook {
   name        String
   guildName   String
   guildId     String
-  channelId   String        @unique
+  channelId   String
   user        User          @relation(fields: [userId], references: [clerkId])
   userId      String
   connections Connections[]
+
+  @@unique([userId, channelId])
 }
 
 model Slack {
@@ -68,7 +70,7 @@ model Slack {
   appId            String
   authedUserId     String
   authedUserToken  String @unique
-  slackAccessToken String @unique
+  slackAccessToken String
   botUserId        String
   teamId           String
   teamName         String
@@ -76,23 +78,27 @@ model Slack {
   User        User          @relation(fields: [userId], references: [clerkId])
   userId      String
   connections Connections[]
+
+  @@unique([userId, teamId])
 }
 
 model Notion {
   id            String        @id @default(uuid())
   accessToken   String        @unique
-  workspaceId   String        @unique
-  databaseId    String        @unique
+  workspaceId   String
+  databaseId    String
   workspaceName String
   workspaceIcon String
   User          User          @relation(fields: [userId], references: [clerkId])
   userId        String
   connections   Connections[]
+
+  @@unique([userId, workspaceId])
 }
 
 model Connections {
   id               String          @id @default(uuid())
-  type             String          @unique
+  type             String
   DiscordWebhook   DiscordWebhook? @relation(fields: [discordWebhookId], references: [id])
   discordWebhookId String?
   Notion           Notion?         @relation(fields: [notionId], references: [id])
@@ -101,6 +107,15 @@ model Connections {
   userId           String?
   Slack            Slack?          @relation(fields: [slackId], references: [id])
   slackId          String?
+
+  @@unique([userId, type])
+}
+
+// Stripe checkouts already applied, so a success URL can't be replayed.
+model ProcessedCheckout {
+  sessionId String   @id
+  userId    String
+  createdAt DateTime @default(now())
 }
 
 model Workflows {

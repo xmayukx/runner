@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 
 export const onCreateNodeEdges = async (
   flowId: string,
@@ -8,34 +9,19 @@ export const onCreateNodeEdges = async (
   edges: string,
   flowPath: string,
 ) => {
-  const flow = await db.workflows.update({
-    where: {
-      id: flowId,
-    },
-    data: {
-      nodes,
-      edges,
-      flowPath: flowPath,
-    },
+  const userId = await requireUserId();
+  const { count } = await db.workflows.updateMany({
+    where: { id: flowId, userId },
+    data: { nodes, edges, flowPath },
   });
-
-  if (flow) {
-    return { message: "Flow saved" };
-  }
+  if (count) return { message: "Flow saved" };
 };
 
 export const onFlowPublish = async (workflowId: string, state: boolean) => {
-  const published = await db.workflows.update({
-    where: {
-      id: workflowId,
-    },
-    data: {
-      publish: state,
-    },
+  const userId = await requireUserId();
+  const { count } = await db.workflows.updateMany({
+    where: { id: workflowId, userId },
+    data: { publish: state },
   });
-
-  if (published && state) {
-    return { message: "true" };
-  }
-  return { message: "false" };
+  return { message: count && state ? "true" : "false" };
 };

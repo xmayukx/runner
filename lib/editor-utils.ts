@@ -2,15 +2,11 @@ import { ConnectionProviderProps } from "@/providers/connection-provider";
 import { EditorCanvasCardType } from "./types";
 import { EditorState } from "@/providers/editor-provider";
 import { getDiscordConnectionUrl } from "@/app/(main)/(pages)/connections/_actions/discord-connection";
-import {
-  getNotionConnection,
-  getNotionDatabase,
-} from "@/app/(main)/(pages)/connections/_actions/notion-connection";
+import { getNotionConnection } from "@/app/(main)/(pages)/connections/_actions/notion-connection";
 import {
   getSlackConnection,
   listBotChannels,
 } from "@/app/(main)/(pages)/connections/_actions/slack-connection";
-import { auth } from "@clerk/nextjs/server";
 import { Option } from "@/store/store";
 
 export const onDragStart = (
@@ -118,24 +114,17 @@ export const onConnections = async (
         },
       });
     }
-
-    if (nodeConnection.notionNode.databaseId !== "") {
-      const response = await getNotionDatabase(
-        nodeConnection.notionNode.databaseId,
-        nodeConnection.notionNode.accessToken,
-      );
-    }
   }
 
   if (editorState.editor.selectedNode.data.title == "Slack") {
     const connection = await getSlackConnection();
     if (connection) {
       nodeConnection.setSlackNode({
-        appId: connection.appId,
-        authedUserId: connection.authedUserId,
-        authedUserToken: connection.authedUserToken,
+        appId: "",
+        authedUserId: "",
+        authedUserToken: "",
         slackAccessToken: connection.slackAccessToken,
-        botUserId: connection.botUserId,
+        botUserId: "",
         teamId: connection.teamId,
         teamName: connection.teamName,
         userId: connection.userId,
@@ -146,10 +135,9 @@ export const onConnections = async (
 };
 
 export const fetchBotSlackChannels = async (
-  token: string,
   setSlackChannels: (slackChannels: Option[]) => void,
 ) => {
-  await listBotChannels(token)?.then((channels) => setSlackChannels(channels));
+  setSlackChannels(await listBotChannels());
 };
 
 export const onNotionContent = (

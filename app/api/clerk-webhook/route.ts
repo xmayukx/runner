@@ -1,34 +1,42 @@
 import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
+import { Webhook } from "svix";
+
+type Event = {
+  type: string;
+  data: {
+    id: string;
+    email_addresses?: { email_address: string }[];
+    first_name?: string;
+    image_url?: string;
+  };
+};
 
 export async function POST(req: Request) {
-  console.log("Webhook received");
+  const secret = process.env.CLERK_WEBHOOK_SECRET;
+  if (!secret) return new NextResponse("Webhook secret not set", { status: 503 });
+
+  let event: Event;
   try {
-    const body = await req.json();
-    console.log(body);
-    const { id, email_addresses, first_name, image_url } = body?.data;
-    const email = email_addresses[0]?.email_address;
-
-    await db.user.upsert({
-      where: { clerkId: id },
-      update: {
-        email,
-        name: first_name,
-        profileImage: image_url,
-      },
-      create: {
-        clerkId: id,
-        email,
-        name: first_name || "",
-        profileImage: image_url || "",
-      },
-    });
-
-    return new NextResponse("User updated in the database successfully ✅", {
-      status: 200,
-    });
-  } catch (error) {
-    console.error(error);
-    return new NextResponse("Error Updating database ❌", { status: 500 });
+    event = new Webhook(secret).verify(
+      await req.text(),
+      Object.fromEntries(req.headers),
+    ) as Event;
+  } catch {
+    return new NextResponse("Invalid signature", { status: 401 });
   }
+
+  if (event.type === "user.created" || event.type === "user.updated") {
+    const { id, email_addresses, first_name, image_url } = event.data;
+    const email = email_addresses?.[0]?.email_address;
+    if (email) {
+      const profile = { email, name: first_name ?? "", profileImage: image_url ?? "" };
+      await db.user.upsert({
+        where: { clerkId: id },
+        update: profile,
+        create: { clerkId: id, ...profile },
+      });
+    }
+  }
+  return new NextResponse("ok");
 }

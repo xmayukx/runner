@@ -9,7 +9,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ConnectionType } from "@/lib/types";
 import Image from "next/image";
-import Link from "next/link";
 import React from "react";
 
 type Props = {
@@ -54,21 +53,11 @@ export const ConnectionCard = ({
             <span>Connected</span>
           </Button>
         ) : (
-          <Link
-            href={
-              title == "Discord"
-                ? process.env.NEXT_PUBLIC_DISCORD_REDIRECT!
-                : title == "Notion"
-                  ? process.env.NEXT_PUBLIC_NOTION_AUTH_URL!
-                  : title == "Slack"
-                    ? process.env.NEXT_PUBLIC_SLACK_REDIRECT!
-                    : "#"
-            }
-          >
+          <a href={title === "Google Drive" ? "#" : `/api/auth/connect/${title.toLowerCase()}`}>
             <Button className="" size={"lg"}>
               <span>Connect</span>
             </Button>
-          </Link>
+          </a>
         )}
       </CardFooter>
     </Card>

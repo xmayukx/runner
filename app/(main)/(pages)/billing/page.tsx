@@ -1,5 +1,5 @@
-import { db } from "@/lib/db";
-import { currentUser } from "@clerk/nextjs/server";
+import { applyCheckout } from "@/lib/apply-checkout";
+import { auth } from "@clerk/nextjs/server";
 import React from "react";
 import Stripe from "stripe";
 import BillingDashboard from "./_components/billing-dashboard";
@@ -15,30 +15,13 @@ async function Page(props: Props) {
     session_id: "",
   };
 
-  if (session_id) {
+  const { userId } = await auth();
+  if (session_id && userId) {
     const stripe = new Stripe(process.env.STRIPE_SECRET!, {
       typescript: true,
       apiVersion: "2024-10-28.acacia",
     });
-
-    const session = await stripe.checkout.sessions.listLineItems(session_id);
-    const user = await currentUser();
-    if (user) {
-      await db.user.update({
-        where: {
-          clerkId: user.id,
-        },
-        data: {
-          tier: session.data[0].description,
-          credits:
-            session.data[0].description == "Unlimited"
-              ? "Unlimited"
-              : session.data[0].description == "Pro"
-                ? "100"
-                : "10",
-        },
-      });
-    }
+    await applyCheckout(stripe, session_id, userId);
   }
   return (
     <div className="flex flex-col gap-4">

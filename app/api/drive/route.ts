@@ -19,7 +19,7 @@ export async function GET() {
   const { userId, sessionId, sessionClaims } = await auth();
   if (!userId) {
     console.error("❌ User not found");
-    return NextResponse.json({ message: "User not found" });
+    return NextResponse.json({ message: "Not signed in" }, { status: 401 });
   }
   console.log(`✅ Authenticated user ID: ${userId}`);
 
@@ -31,7 +31,6 @@ export async function GET() {
     ).users.getUserOauthAccessToken(userId, "oauth_google");
 
     const accessToken = clerkResponse.data[0].token;
-    console.log("🔑 Access token:", accessToken);
     if (!accessToken) {
       console.error("❌ No access token found for user");
       return NextResponse.json({ message: "Access token not found" });
