@@ -1,5 +1,5 @@
 "use client";
-import { postContentToWebHook } from "@/app/(main)/(pages)/connections/_actions/discord-connection";
+import { testDiscordMessage } from "@/app/(main)/(pages)/connections/_actions/discord-connection";
 import { Button } from "@/components/ui/button";
 import { ConnectionProviderProps } from "@/providers/connection-provider";
 import { Option } from "@/store/store";
@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 import React, { useCallback } from "react";
 import { onCreateNodeTemplate } from "../../../_actions/workflow-connections";
 import { toast } from "@/hooks/use-toast";
-import { onCreateNewPageInDatabase } from "@/app/(main)/(pages)/connections/_actions/notion-connection";
-import { postMessageToSlack } from "@/app/(main)/(pages)/connections/_actions/slack-connection";
+import { testNotionPage } from "@/app/(main)/(pages)/connections/_actions/notion-connection";
+import { testSlackMessage } from "@/app/(main)/(pages)/connections/_actions/slack-connection";
 
 type Props = {
   currentService: string;
@@ -47,7 +47,6 @@ export default function ActionButton({
         currentService,
         pathName.split("/").pop()!,
         channels,
-        nodeConnection.slackNode.slackAccessToken,
       );
 
       if (response) {
@@ -63,9 +62,6 @@ export default function ActionButton({
         nodeConnection.notionNode.content,
         currentService,
         pathName.split("/").pop()!,
-        [],
-        nodeConnection.notionNode.accessToken,
-        nodeConnection.notionNode.databaseId,
       );
 
       if (response) {
@@ -78,10 +74,7 @@ export default function ActionButton({
   }, [nodeConnection, channels]);
 
   const onSendDiscordMessage = useCallback(async () => {
-    const response = await postContentToWebHook(
-      nodeConnection.discordNode.content,
-      nodeConnection.discordNode.webhookURL,
-    );
+    const response = await testDiscordMessage(nodeConnection.discordNode.content);
 
     if (response.message == "success") {
       toast({
@@ -95,13 +88,9 @@ export default function ActionButton({
   }, [nodeConnection.discordNode]);
 
   const onStoreNotionContent = useCallback(async () => {
-    const response = await onCreateNewPageInDatabase(
-      nodeConnection.notionNode.databaseId,
-      nodeConnection.notionNode.accessToken,
-      nodeConnection.notionNode.content,
-    );
+    const response = await testNotionPage(nodeConnection.notionNode.content);
 
-    if (response) {
+    if (response.message === "success") {
       nodeConnection.setNotionNode((prev: any) => ({
         ...prev,
         content: "",
@@ -110,11 +99,7 @@ export default function ActionButton({
   }, [nodeConnection.notionNode]);
 
   const onStoreSlackContent = useCallback(async () => {
-    const response = await postMessageToSlack(
-      nodeConnection.slackNode.slackAccessToken,
-      channels!,
-      nodeConnection.slackNode.content,
-    );
+    const response = await testSlackMessage(channels!, nodeConnection.slackNode.content);
     console.log(response);
     if (response.message === "Success") {
       toast({

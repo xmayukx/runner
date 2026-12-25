@@ -34,7 +34,7 @@ export default function FlowInstance({ children, edges, nodes }: Props) {
         title: "Flow Automation",
         description: flow.message,
       });
-  }, [nodeConnection]);
+  }, [pathname, nodes, edges, isFlow, toast]);
 
   const onPublishWorkflow = useCallback(async () => {
     const response = await onFlowPublish(pathname.split("/").pop()!, true);

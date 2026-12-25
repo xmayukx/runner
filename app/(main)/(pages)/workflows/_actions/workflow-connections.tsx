@@ -1,5 +1,6 @@
 "use server";
 import { db } from "@/lib/db";
+import { requireUserId } from "@/lib/session";
 import { Option } from "@/store/store";
 import { auth, currentUser } from "@clerk/nextjs/server";
 
@@ -24,99 +25,21 @@ export const onCreateNodeTemplate = async (
   type: string,
   workflowId: string,
   channels?: Option[],
-  accessToken?: string,
-  notionDbId?: string,
 ) => {
-  if (type === "Discord") {
-    const response = await db.workflows.update({
-      where: {
-        id: workflowId,
-      },
-      data: {
-        discordTemplate: content,
-      },
-    });
+  const userId = await requireUserId();
+  const data =
+    type === "Discord"
+      ? { discordTemplate: content }
+      : type === "Slack"
+        ? { slackTemplate: content, slackChannels: Array.from(new Set((channels ?? []).map((c) => c.value))) }
+        : type === "Notion"
+          ? { notionTemplate: JSON.stringify(content) }
+          : null;
+  if (!data) return;
 
-    if (response) {
-      return "Discord template saved";
-    }
-  }
-  if (type === "Slack") {
-    const response = await db.workflows.update({
-      where: {
-        id: workflowId,
-      },
-      data: {
-        slackTemplate: content,
-        slackAccessToken: accessToken,
-      },
-    });
-
-    if (response) {
-      const channelList = await db.workflows.findUnique({
-        where: {
-          id: workflowId,
-        },
-        select: {
-          slackChannels: true,
-        },
-      });
-
-      if (channelList) {
-        //remove duplicates before insert
-        const NonDuplicated = channelList.slackChannels.filter(
-          (channel) => channel !== channels![0].value,
-        );
-
-        NonDuplicated!
-          .map((channel) => channel)
-          .forEach(async (channel) => {
-            await db.workflows.update({
-              where: {
-                id: workflowId,
-              },
-              data: {
-                slackChannels: {
-                  push: channel,
-                },
-              },
-            });
-          });
-
-        return "Slack template saved";
-      }
-      channels!
-        .map((channel) => channel.value)
-        .forEach(async (channel) => {
-          await db.workflows.update({
-            where: {
-              id: workflowId,
-            },
-            data: {
-              slackChannels: {
-                push: channel,
-              },
-            },
-          });
-        });
-      return "Slack template saved";
-    }
-  }
-
-  if (type === "Notion") {
-    const response = await db.workflows.update({
-      where: {
-        id: workflowId,
-      },
-      data: {
-        notionTemplate: content,
-        notionAccessToken: accessToken,
-        notionDbId: notionDbId,
-      },
-    });
-
-    if (response) return "Notion template saved";
-  }
+  // scoped by owner: someone else's workflow id updates nothing
+  const { count } = await db.workflows.updateMany({ where: { id: workflowId, userId }, data });
+  if (count) return `${type} template saved`;
 };
 
 export const onGetWorkflows = async () => {
@@ -151,14 +74,10 @@ export const onCreateWorkflow = async (name: string, description: string) => {
 };
 
 export const onGetNodesEdges = async (flowId: string) => {
-  const nodesEdges = await db.workflows.findUnique({
-    where: {
-      id: flowId,
-    },
-    select: {
-      nodes: true,
-      edges: true,
-    },
+  const userId = await requireUserId();
+  const nodesEdges = await db.workflows.findFirst({
+    where: { id: flowId, userId },
+    select: { nodes: true, edges: true },
   });
   if (nodesEdges?.nodes && nodesEdges?.edges) return nodesEdges;
 };

@@ -2,16 +2,17 @@ import { google } from "googleapis";
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@/lib/db";
+import { channelToken } from "@/lib/drive-channel";
 import { NextResponse } from "next/server";
 
-export async function GET() {
+export async function GET(req: Request) {
   console.log("🚀 Starting GET request to set up Google Drive folder watch...");
 
   // Authenticate the user with Clerk
   const { userId } = await auth();
   if (!userId) {
     console.error("❌ User not found");
-    return NextResponse.json({ message: "User not found" });
+    return NextResponse.json({ message: "Not signed in" }, { status: 401 });
   }
 
   try {
@@ -26,7 +27,7 @@ export async function GET() {
 
     if (!accessToken) {
       console.error("❌ No access token found for user");
-      return NextResponse.json({ message: "Access token not found" });
+      return NextResponse.json({ message: "Access token not found" }, { status: 400 });
     }
 
     // Initialize Google OAuth2 client
@@ -57,7 +58,9 @@ export async function GET() {
       requestBody: {
         id: channelId,
         type: "web_hook",
-        address: `${process.env.NGROK_URI}/api/drive-activity/notification`,
+        token: channelToken(userId),
+        // a tunnel is only needed in development; in production use our own origin
+        address: `${(process.env.NODE_ENV !== "production" && process.env.NGROK_URI) || new URL(req.url).origin}/api/drive-activity/notification`,
       },
     });
 
@@ -73,9 +76,9 @@ export async function GET() {
   } catch (error) {
     if (error instanceof Error) {
       console.error("🔥 Error occurred:", error);
-      return NextResponse.json({ message: "Error: " + error.message });
+      return NextResponse.json({ message: "Error: " + error.message }, { status: 500 });
     }
   }
 
-  return new NextResponse("Oops! Something went wrong, try again.");
+  return new NextResponse("Oops! Something went wrong, try again.", { status: 500 });
 }

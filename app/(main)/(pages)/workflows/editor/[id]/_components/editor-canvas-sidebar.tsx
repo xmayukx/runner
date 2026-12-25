@@ -46,10 +46,7 @@ export default function EditorCanvasSidebar({ nodes }: Props) {
 
   useEffect(() => {
     if (nodeConnection.slackNode.slackAccessToken) {
-      fetchBotSlackChannels(
-        nodeConnection.slackNode.slackAccessToken,
-        setSlackChannels,
-      );
+      fetchBotSlackChannels(setSlackChannels);
     }
   }, [nodeConnection]);
   return (
