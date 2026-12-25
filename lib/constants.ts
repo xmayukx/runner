@@ -99,6 +99,11 @@ export const menuOptions = [
     href: "/workflows",
   },
   {
+    name: "Runs",
+    Component: React.createElement(IoDocumentText),
+    href: "/logs",
+  },
+  {
     name: "Account",
     Component: React.createElement(RiSettings4Fill),
     href: "/account",
