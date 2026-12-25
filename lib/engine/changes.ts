@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { planSteps } from "./graph";
 
 export type Change = {
   fileId?: string | null;
@@ -50,10 +51,12 @@ export async function queueRunsForChanges(
 
   let waiting: string[] = [];
   if (files.size) {
-    const flows = await db.workflows.findMany({
+    const published = await db.workflows.findMany({
       where: { userId, publish: true },
-      select: { id: true },
+      select: { id: true, nodes: true, edges: true },
     });
+    // a workflow with nothing after its trigger has nothing to run
+    const flows = published.filter((f) => planSteps(f.nodes, f.edges).length > 0);
     await db.run.createMany({
       data: flows.flatMap((flow) =>
         [...files].map(([fileId, f]) => ({

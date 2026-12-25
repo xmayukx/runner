@@ -173,7 +173,7 @@ model RunStep {
   nodeId   String
   type     String
   position Int
-  status   String // sending | succeeded | failed | skipped
+  status   String // waiting | sending | succeeded | failed | skipped
   detail   String?
   charged  Boolean @default(false)
 

@@ -6,6 +6,7 @@ import {
   GitBranch,
   HardDrive,
   Mail,
+  MessageSquare,
   MousePointerClickIcon,
   Plus,
   Slack,
@@ -25,6 +26,8 @@ const EditorCanvasIconHelper = ({ type }: Props) => {
       return <GitBranch className="flex-shrink-0" size={30} />;
     case "AI":
       return <CircuitBoard className="flex-shrink-0" size={30} />;
+    case "Discord":
+      return <MessageSquare className="flex-shrink-0" size={30} />;
     case "Slack":
       return <Slack className="flex-shrink-0" size={30} />;
     case "Google Drive":

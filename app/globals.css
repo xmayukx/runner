@@ -44,25 +44,34 @@
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
+    color-scheme: dark;
+    --background: 228 22% 4%;
+    --foreground: 225 35% 96%;
+    --card: 224 25% 9%;
+    --card-foreground: 225 35% 96%;
+    --popover: 225 24% 12%;
+    --popover-foreground: 225 35% 96%;
+    --primary: 235 84% 61%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 225 23% 13%;
+    --secondary-foreground: 225 35% 96%;
+    --muted: 225 23% 13%;
+    --muted-foreground: 226 15% 62%;
+    --accent: 225 23% 13%;
+    --accent-foreground: 225 35% 96%;
+    --destructive: 355 100% 73%;
+    --destructive-foreground: 228 22% 4%;
+    --border: 225 22% 18%;
+    --input: 225 22% 22%;
+    --ring: 46 100% 62%;
+    --side: 225 27% 6%;
+    --sun: 46 100% 62%;
+
+    /* used by the chart components */
+    --border-strong: hsl(226 24% 26%);
+    --success: hsl(147 69% 58%);
+    --warning: hsl(46 100% 62%);
+    --chart-1: hsl(235 84% 61%);
   }
 }
 

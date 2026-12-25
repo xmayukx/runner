@@ -208,3 +208,30 @@ describe("credits and ownership", () => {
     expect(await queueRunsForChanges("a", drive(file("f1")))).toEqual([]);
   });
 });
+
+describe("live activity", () => {
+  it("lists later steps as waiting while an earlier one is being sent", async () => {
+    await makeUser("u1");
+    await makeFlow("u1");
+    const runId = await queueOne("u1");
+    let seen: string[] = [];
+    await executeRun(runId, true, { ...senders, sendDiscord: async () => void (seen = await steps(runId)) } as Senders);
+    expect(seen).toEqual(["Discord:sending", "Slack:waiting"]);
+  });
+
+  it("leaves no step waiting when a run is abandoned", async () => {
+    await makeUser("u1");
+    await makeFlow("u1");
+    const runId = await queueOne("u1");
+    failing.add("discord");
+    await expect(executeRun(runId, false, senders)).rejects.toThrow();
+    await abandonRun(runId);
+    expect((await steps(runId)).some((s) => s.endsWith(":waiting"))).toBe(false);
+  });
+
+  it("does not run a published workflow that has no blocks", async () => {
+    await makeUser("u1");
+    await makeFlow("u1", graph([], []));
+    expect(await queueRunsForChanges("u1", drive(file("f1")))).toEqual([]);
+  });
+});

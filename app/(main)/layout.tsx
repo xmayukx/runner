@@ -1,8 +1,8 @@
 import React from "react";
 import { ensureUser } from "@/lib/ensure-user";
 import Sidebar from "@/components/sidebar";
-import InfoBar from "@/components/infobar";
 import ModalProvider from "@/providers/modal-provider";
+import { geist } from "@/lib/fonts";
 import NotificationBar from "@/components/notification-bar";
 
 type Props = {
@@ -14,12 +14,9 @@ const Layout = async ({ children }: Props) => {
   return (
     <ModalProvider>
       {/* <NotificationBar /> */}
-      <div className="flex overflow-hidden h-screen">
+      <div className={`${geist.className} flex h-screen overflow-hidden`}>
         <Sidebar />
-        <div className=" w-full">
-          <InfoBar />
-          {children}
-        </div>
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
       </div>
     </ModalProvider>
   );
