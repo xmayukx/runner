@@ -25,6 +25,15 @@ model User {
   localGoogleId    String?  @unique
   googleResourceId String?  @unique
 
+  // numeric balance; null until first use, then authoritative over `credits`
+  creditBalance Int?
+
+  googleChannelId    String?
+  drivePageToken     String?
+  driveWatchAddress  String?
+  driveWatchStarted  DateTime?
+  driveWatchExpires  DateTime?
+
   LocalGoogleCredential LocalGoogleCredential?
   DiscordWebhook        DiscordWebhook[]
   Notion                Notion[]
@@ -136,4 +145,37 @@ model Workflows {
   description       String
   User              User     @relation(fields: [userId], references: [clerkId])
   userId            String
+  runs              Run[]
+}
+
+// One execution of a workflow for one file. The unique key stops duplicates.
+model Run {
+  id         String    @id @default(uuid())
+  workflowId String
+  workflow   Workflows @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  userId     String
+  triggerKey String
+  fileName   String
+  fileUrl    String?
+  status     String    @default("queued") // queued | running | retrying | succeeded | failed
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+  steps      RunStep[]
+
+  @@unique([workflowId, triggerKey])
+  @@index([userId, createdAt])
+}
+
+model RunStep {
+  id       String  @id @default(uuid())
+  runId    String
+  run      Run     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  nodeId   String
+  type     String
+  position Int
+  status   String // sending | succeeded | failed | skipped
+  detail   String?
+  charged  Boolean @default(false)
+
+  @@unique([runId, nodeId])
 }

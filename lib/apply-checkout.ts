@@ -23,7 +23,7 @@ export async function applyCheckout(
       db.processedCheckout.create({ data: { sessionId, userId } }),
       db.user.update({
         where: { clerkId: userId },
-        data: { tier: plan, credits: CREDITS[plan] ?? "10" },
+        data: { tier: plan, credits: CREDITS[plan] ?? "10", creditBalance: null },
       }),
     ]);
   } catch (error) {

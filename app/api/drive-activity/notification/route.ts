@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { isValidChannelToken } from "@/lib/drive-channel";
-import { runPublishedWorkflows } from "@/lib/run-workflows";
+import { inngest } from "@/lib/inngest";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -19,7 +19,8 @@ export async function POST(req: NextRequest) {
 
   // Google's first message only confirms the watch was created
   if (req.headers.get("x-goog-resource-state") !== "sync") {
-    await runPublishedWorkflows(user.clerkId);
+    // answer Google quickly; the queue does the work and retries it
+    await inngest.send({ name: "drive/changed", data: { userId: user.clerkId } });
   }
   return NextResponse.json({ message: "ok" });
 }
