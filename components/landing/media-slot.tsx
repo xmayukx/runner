@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import DemoVideo from "./demo-video";
 import type { Media } from "./media";
 
 export function MediaSlot({
@@ -11,16 +12,10 @@ export function MediaSlot({
 }) {
   return (
     <figure className={cn("flex flex-col gap-3", className)}>
-      <div className="relative w-full flex-1 overflow-hidden rounded-2xl bg-[#0B0F3B]">
+      <div className="dark relative aspect-video w-full overflow-hidden rounded-2xl border bg-background text-foreground">
         {media.src ? (
           media.kind === "video" ? (
-            <video
-              src={media.src}
-              controls
-              playsInline
-              preload="metadata"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+            <DemoVideo media={media} />
           ) : (
             <Image
               src={media.src}
@@ -31,7 +26,7 @@ export function MediaSlot({
             />
           )
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-[#F3F4FF]/30 rounded-2xl p-5 text-center text-[#F3F4FF]">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0B0F3B] border-2 border-dashed border-[#F3F4FF]/30 rounded-2xl p-5 text-center text-[#F3F4FF]">
             <span className="text-lg">
               {media.kind === "video" ? "Demo video" : "Screenshot"} {media.id}
             </span>

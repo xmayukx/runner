@@ -6,6 +6,7 @@ export type Media = {
   capture: string;
   size: string;
   src?: string; // e.g. "/media/demo.mp4"
+  poster?: string; // still shown before a video plays
 };
 
 export const demoVideo: Media = {
@@ -13,6 +14,8 @@ export const demoVideo: Media = {
   kind: "video",
   title: "A workflow, start to finish",
   capture:
-    "60 to 90 seconds: build Drive to Discord, Slack and Notion, publish it, upload a file, show the messages arriving.",
+    "48 seconds, silent: build a Drive to Slack workflow, a file arrives, the run is checked, a failure raises an alert.",
   size: "1920×1080 MP4",
+  src: "/media/runner-demo.mp4",
+  poster: "/media/runner-demo-poster.jpg",
 };

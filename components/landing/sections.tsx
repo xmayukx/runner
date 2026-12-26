@@ -38,7 +38,7 @@ export function Showcase({ display }: { display: string }) {
   return (
     <section id="demo" className="bg-[#F3F4FF] px-5 pb-28 pt-24 text-[#0B0F3B] md:px-[6vw]">
       <h2 className={`${display} text-5xl font-semibold leading-[0.95] md:text-7xl`}>See it run</h2>
-      <MediaSlot media={demoVideo} className="mt-10 aspect-video" />
+      <MediaSlot media={demoVideo} className="mt-10" />
       {/* side by side only when there is room; a third of a tablet is too narrow */}
       <div className="mt-16 grid gap-6 lg:grid-cols-6">
         <EditorScene className="h-[39rem] md:h-[30rem] lg:col-span-4" />
