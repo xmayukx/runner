@@ -7,7 +7,10 @@ import { EditorCanvasTypes, EditorNodeType } from "@/lib/types";
 import { useEditor } from "@/providers/editor-provider";
 import { X } from "lucide-react";
 import React from "react";
+import type { Rule } from "@/lib/engine/rules";
+import AlertSetting from "./alert-setting";
 import BlockSettings from "./block-settings";
+import ConditionSettings from "./condition-settings";
 import EditorCanvasIconHelper from "./editor-canvas-card-icon-helper";
 
 type Props = {
@@ -16,12 +19,13 @@ type Props = {
   activity: Activity | null;
   activityError: boolean;
   onCloseSettings: () => void;
+  onRuleChange: (nodeId: string, rule: Rule) => void;
 };
 
 // only the blocks the run engine can carry out
-const WORKING = ["Google Drive", "Discord", "Slack", "Notion"] as const;
+const WORKING = ["Google Drive", "Condition", "Discord", "Slack", "Notion"] as const;
 
-export default function EditorCanvasSidebar({ workflowId, nodes, activity, activityError, onCloseSettings }: Props) {
+export default function EditorCanvasSidebar({ workflowId, nodes, activity, activityError, onCloseSettings, onRuleChange }: Props) {
   const { state } = useEditor();
   const selected = state.editor.selectedNode;
 
@@ -71,6 +75,7 @@ export default function EditorCanvasSidebar({ workflowId, nodes, activity, activ
               </li>
             ))}
           </ul>
+          <AlertSetting workflowId={workflowId} />
         </TabsContent>
       </Tabs>
 
@@ -90,6 +95,12 @@ export default function EditorCanvasSidebar({ workflowId, nodes, activity, activ
             <p className="text-sm text-muted-foreground">
               Runner watches all of My Drive for new files. Listening starts when you turn the workflow on.
             </p>
+          ) : selected.data.title === "Condition" ? (
+            // read from `nodes`: the selection is a copy taken when the block was clicked
+            <ConditionSettings
+              rule={nodes.find((n) => n.id === selected.id)?.data.metadata?.rule}
+              onChange={(rule) => onRuleChange(selected.id, rule)}
+            />
           ) : ["Discord", "Slack", "Notion"].includes(selected.data.title) ? (
             <BlockSettings
               key={selected.data.title}

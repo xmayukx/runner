@@ -123,7 +123,7 @@ export const menuOptions = [
 export const EditorCanvasDefaultCardTypes = {
   Email: { description: "Send and email to a user", type: "Action" },
   Condition: {
-    description: "Boolean operator that creates different conditions lanes.",
+    description: "Continue only for matching files",
     type: "Action",
   },
   AI: {

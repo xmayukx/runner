@@ -1,4 +1,6 @@
-export type GraphNode = { id: string; type: string };
+import type { Rule } from "./rules";
+
+export type GraphNode = { id: string; type: string; rule?: Rule };
 export type GraphStep = GraphNode & { parents: string[] };
 
 const TRIGGERS = new Set(["Google Drive", "Trigger"]);
@@ -19,7 +21,7 @@ function parseList(json: string | null): any[] {
  */
 export function planSteps(nodesJson: string | null, edgesJson: string | null): GraphStep[] {
   const nodes = new Map<string, GraphNode>(
-    parseList(nodesJson).map((n) => [n.id, { id: n.id, type: n.type }]),
+    parseList(nodesJson).map((n) => [n.id, { id: n.id, type: n.type, rule: n.data?.metadata?.rule }]),
   );
   const edges = parseList(edgesJson).filter((e) => nodes.has(e.source) && nodes.has(e.target));
   const hasParent = new Set(edges.map((e) => e.target));

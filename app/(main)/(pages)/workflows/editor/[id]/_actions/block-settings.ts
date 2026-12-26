@@ -39,7 +39,7 @@ export async function onTestRun(workflowId: string) {
   if (!ready) return { ok: false, message: missing.join(". ") };
 
   const run = await db.run.create({
-    data: { workflowId, userId, triggerKey: `test-${randomUUID()}`, ...SAMPLE_FILE },
+    data: { workflowId, userId, triggerKey: `test-${randomUUID()}`, ...SAMPLE_FILE, mimeType: "application/pdf" },
   });
   try {
     await inngest.send({ id: run.id, name: "run/requested", data: { runId: run.id, userId } });

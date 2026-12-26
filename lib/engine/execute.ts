@@ -1,7 +1,9 @@
 import { db } from "@/lib/db";
 import { createNotionPage, sendDiscord, sendSlack } from "@/lib/integrations";
+import { alertFailure } from "./alerts";
 import { returnCredit, takeCredit } from "./credits";
 import { planSteps } from "./graph";
+import { checkRule } from "./rules";
 import { type FileInfo, fillTemplate, SAMPLE_FILE } from "./template";
 
 export const senders = { sendDiscord, sendSlack, createNotionPage };
@@ -22,6 +24,7 @@ export async function executeRun(runId: string, lastAttempt: boolean, send: Send
 
   const previous = new Map(run.steps.map((s) => [s.nodeId, s]));
   const blocked = new Set<string>();
+  const stopped = new Set<string>(); // below a condition the file did not meet
   let failed = false;
   let retry = false;
 
@@ -43,6 +46,17 @@ export async function executeRun(runId: string, lastAttempt: boolean, send: Send
     if (step.parents.some((p) => blocked.has(p))) {
       blocked.add(step.id);
       await record("skipped", "An earlier step did not succeed");
+      continue;
+    }
+    if (step.parents.some((p) => stopped.has(p))) {
+      stopped.add(step.id);
+      await record("skipped", "Stopped by a condition");
+      continue;
+    }
+    if (step.type === "Condition") {
+      const { pass, detail } = checkRule(step.rule, run);
+      if (!pass) stopped.add(step.id);
+      await record(pass ? "succeeded" : "skipped", detail);
       continue;
     }
     const before = previous.get(step.id);
@@ -95,6 +109,7 @@ export async function executeRun(runId: string, lastAttempt: boolean, send: Send
     data: { status, finishedAt: retry ? null : new Date() },
   });
   if (retry) throw new Error(`Run ${runId}: a step failed and will be retried`);
+  if (failed) await alertFailure(runId, send);
   return status;
 }
 
@@ -110,7 +125,7 @@ async function refund(runId: string, nodeId: string, userId: string) {
 }
 
 /** Closes a run whose job gave up, returning credits for anything not sent. */
-export async function abandonRun(runId: string) {
+export async function abandonRun(runId: string, send: Senders = senders) {
   const run = await db.run.findUnique({ where: { id: runId }, include: { steps: true } });
   if (!run || run.status === "succeeded" || run.status === "failed") return;
   for (const step of run.steps) {
@@ -125,6 +140,7 @@ export async function abandonRun(runId: string) {
     data: { status: "skipped", detail: "The job stopped before reaching this step" },
   });
   await db.run.update({ where: { id: runId }, data: { status: "failed", finishedAt: new Date() } });
+  await alertFailure(runId, send);
 }
 
 type Flow = {

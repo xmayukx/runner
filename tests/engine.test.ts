@@ -5,6 +5,7 @@ import { takeCredit } from "@/lib/engine/credits";
 import { abandonRun, executeRun, type Senders } from "@/lib/engine/execute";
 import { planSteps } from "@/lib/engine/graph";
 import { fillTemplate } from "@/lib/engine/template";
+import { checkRule } from "@/lib/engine/rules";
 import { disconnect, saveDiscord } from "@/lib/connections";
 import { deleteWorkflow, duplicateWorkflow, renameWorkflow } from "@/lib/workflows";
 
@@ -296,5 +297,76 @@ describe("managing workflows", () => {
     expect(await db.connections.count({ where: { userId: "u1" } })).toBe(0);
     expect(await db.slack.count({ where: { userId: "u1" } })).toBe(1);
     expect(await db.discordWebhook.count({ where: { userId: "u2" } })).toBe(1);
+  });
+});
+
+describe("conditions and alerts", () => {
+  const gated = (rule: object) => ({
+    nodes: JSON.stringify([
+      { id: "t", type: "Google Drive" },
+      { id: "c", type: "Condition", data: { metadata: { rule } } },
+      { id: "d", type: "Discord" },
+    ]),
+    edges: JSON.stringify([
+      { source: "t", target: "c" },
+      { source: "c", target: "d" },
+    ]),
+  });
+
+  const run = async (rule: object, send: Senders) => {
+    await makeUser("u1");
+    const flow = await makeFlow("u1");
+    await db.workflows.update({ where: { id: flow.id }, data: gated(rule) });
+    const runId = await queueOne("u1");
+    await executeRun(runId, true, send);
+    return runId;
+  };
+
+  it("matches by name and by type", () => {
+    const file = { fileName: "Invoice 4.PDF", mimeType: null };
+    expect(checkRule({ kind: "name_contains", value: "invoice" }, file).pass).toBe(true);
+    expect(checkRule({ kind: "name_excludes", value: "invoice" }, file).pass).toBe(false);
+    expect(checkRule({ kind: "type_is", value: "pdf" }, file).pass).toBe(true);
+    // the recorded type wins over the extension
+    expect(checkRule({ kind: "type_is", value: "pdf" }, { ...file, mimeType: "image/png" }).pass).toBe(false);
+    expect(checkRule(undefined, file).pass).toBe(false);
+  });
+
+  it("stops the blocks below an unmet condition without charging or failing", async () => {
+    const got: string[] = [];
+    const runId = await run({ kind: "name_contains", value: "zzz" }, { ...senders, sendDiscord: async (_: string, c: string) => void got.push(c) } as Senders);
+    const saved = await db.run.findUniqueOrThrow({ where: { id: runId }, include: { steps: { orderBy: { position: "asc" } } } });
+    expect([saved.status, ...saved.steps.map((s) => s.status)]).toEqual(["succeeded", "skipped", "skipped"]);
+    expect(got).toEqual([]);
+    expect((await db.user.findUniqueOrThrow({ where: { clerkId: "u1" } })).creditBalance ?? 10).toBe(10);
+  });
+
+  it("carries on when the condition is met", async () => {
+    const got: string[] = [];
+    await run({ kind: "name_contains", value: "f1" }, { ...senders, sendDiscord: async (_: string, c: string) => void got.push(c) } as Senders);
+    expect(got).toEqual(["hi"]);
+  });
+
+  it("alerts once when a run finally fails, and only if asked", async () => {
+    await makeUser("u1");
+    const flow = await makeFlow("u1");
+    await db.workflows.update({ where: { id: flow.id }, data: { alertApp: "Discord" } });
+    const runId = await queueOne("u1");
+    const got: string[] = [];
+    const send = {
+      ...senders,
+      sendDiscord: async (_: string, c: string) => {
+        if (c === "hi") throw new Error("boom");
+        got.push(c);
+      },
+      sendSlack: async () => {},
+    } as Senders;
+
+    await expect(executeRun(runId, false, send)).rejects.toThrow();
+    expect(got).toEqual([]);
+    await executeRun(runId, true, send);
+    await executeRun(runId, true, send);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toContain("Discord: boom");
   });
 });

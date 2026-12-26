@@ -63,7 +63,7 @@ function ago(date: string) {
 function FileCard({ runs }: { runs: ActivityRun[] }) {
   const running = runs.some((r) => isActive(r.status));
   const failed = runs.some((r) => r.status === "failed");
-  const nothingSent = runs.every((r) => r.steps.every((s) => s.status === "skipped"));
+  const nothingSent = runs.every((r) => r.steps.every((s) => s.type === "Condition" || s.status === "skipped"));
   const [open, setOpen] = useState<boolean | null>(null);
   // running and failed cards stay open unless closed by hand
   const expanded = open ?? (running || failed || Date.now() - new Date(runs[0].createdAt).getTime() < 60_000);
@@ -112,7 +112,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
                 {run.steps.map((s) => (
                   <Job
                     key={s.nodeId}
-                    name={s.type === "Notion" ? "Add to Notion" : `Send to ${s.type}`}
+                    name={s.type === "Condition" ? "Check condition" : s.type === "Notion" ? "Add to Notion" : `Send to ${s.type}`}
                     status={s.status}
                     detail={s.detail}
                   />

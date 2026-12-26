@@ -9,7 +9,7 @@ export type FileInfo = { fileName: string; fileUrl: string | null; createdAt: Da
 export const SAMPLE_FILE = { fileName: "Sample file.pdf", fileUrl: "https://drive.google.com/sample" };
 
 // a file name is written by whoever made the file, so it must not be able to ping a channel
-function safe(value: string, app: string) {
+export function safe(value: string, app: string) {
   if (app === "Slack") return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   if (app === "Discord") return value.replace(/@/g, "@\u200b");
   return value;

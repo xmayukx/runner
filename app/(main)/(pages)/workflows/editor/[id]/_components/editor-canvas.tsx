@@ -384,6 +384,13 @@ const EditorCanvas = (props: Props) => {
               activity={activity}
               activityError={activityError}
               onCloseSettings={handleClickCanvas}
+              onRuleChange={(nodeId, rule) =>
+                setNodes((all) =>
+                  all.map((n) =>
+                    n.id === nodeId ? { ...n, data: { ...n.data, metadata: { ...n.data.metadata, rule } } } : n,
+                  ),
+                )
+              }
             />
           </div>
         </div>
