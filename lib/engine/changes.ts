@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { planSteps } from "./graph";
+import { planSteps, watchedFolder } from "./graph";
 
 export type Change = {
   fileId?: string | null;
@@ -10,6 +10,7 @@ export type Change = {
     createdTime?: string | null;
     trashed?: boolean | null;
     webViewLink?: string | null;
+    parents?: string[] | null;
   } | null;
 };
 export type ChangePage = {
@@ -31,7 +32,7 @@ export async function queueRunsForChanges(
   const user = await db.user.findUnique({ where: { clerkId: userId } });
   if (!user?.drivePageToken || !user.driveWatchStarted) return [];
 
-  const files = new Map<string, { name: string; url: string | null; mimeType: string | null }>();
+  const files = new Map<string, { name: string; url: string | null; mimeType: string | null; parents: string[] }>();
   let token = user.drivePageToken;
   let next = token;
   for (;;) {
@@ -40,7 +41,7 @@ export async function queueRunsForChanges(
       if (!fileId || removed || !file || file.trashed || file.mimeType === FOLDER) continue;
       // edits to older files don't count
       if (!file.createdTime || new Date(file.createdTime) < user.driveWatchStarted) continue;
-      files.set(fileId, { name: file.name ?? "Untitled", url: file.webViewLink ?? null, mimeType: file.mimeType ?? null });
+      files.set(fileId, { name: file.name ?? "Untitled", url: file.webViewLink ?? null, mimeType: file.mimeType ?? null, parents: file.parents ?? [] });
     }
     if (page.nextPageToken) token = page.nextPageToken;
     else {
@@ -58,16 +59,19 @@ export async function queueRunsForChanges(
     // a workflow with nothing after its trigger has nothing to run
     const flows = published.filter((f) => planSteps(f.nodes, f.edges).length > 0);
     await db.run.createMany({
-      data: flows.flatMap((flow) =>
-        [...files].map(([fileId, f]) => ({
-          workflowId: flow.id,
-          userId,
-          triggerKey: fileId,
-          fileName: f.name,
-          fileUrl: f.url,
-          mimeType: f.mimeType,
-        })),
-      ),
+      data: flows.flatMap((flow) => {
+        const folder = watchedFolder(flow.nodes);
+        return [...files]
+          .filter(([, f]) => !folder || f.parents.includes(folder))
+          .map(([fileId, f]) => ({
+            workflowId: flow.id,
+            userId,
+            triggerKey: fileId,
+            fileName: f.name,
+            fileUrl: f.url,
+            mimeType: f.mimeType,
+          }));
+      }),
       skipDuplicates: true,
     });
     const queued = await db.run.findMany({

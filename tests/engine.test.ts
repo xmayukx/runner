@@ -6,6 +6,7 @@ import { abandonRun, executeRun, type Senders } from "@/lib/engine/execute";
 import { planSteps } from "@/lib/engine/graph";
 import { fillTemplate } from "@/lib/engine/template";
 import { checkRule } from "@/lib/engine/rules";
+import { folderPaths } from "@/lib/folders";
 import { disconnect, saveDiscord } from "@/lib/connections";
 import { deleteWorkflow, duplicateWorkflow, renameWorkflow } from "@/lib/workflows";
 
@@ -368,5 +369,37 @@ describe("conditions and alerts", () => {
     await executeRun(runId, true, send);
     expect(got).toHaveLength(1);
     expect(got[0]).toContain("Discord: boom");
+  });
+});
+
+describe("folder choice", () => {
+  const inFolder = (id: string, parent: string) => {
+    const f = file(id);
+    return { ...f, file: { ...f.file, parents: [parent] } };
+  };
+
+  it("queues only files placed in the chosen folder", async () => {
+    await makeUser("u1");
+    const nodes = JSON.stringify([
+      { id: "t", type: "Google Drive", data: { metadata: { folder: { id: "inv", name: "Invoices" } } } },
+      { id: "d", type: "Discord" },
+    ]);
+    const some = await makeFlow("u1", { nodes, edges: JSON.stringify([{ source: "t", target: "d" }]) });
+    const all = await makeFlow("u1");
+    await queueRunsForChanges("u1", drive(inFolder("a", "inv"), inFolder("b", "elsewhere")));
+    const keys = async (workflowId: string) =>
+      (await db.run.findMany({ where: { workflowId }, orderBy: { triggerKey: "asc" } })).map((r) => r.triggerKey);
+    expect(await keys(some.id)).toEqual(["a"]);
+    expect(await keys(all.id)).toEqual(["a", "b"]);
+  });
+
+  it("names folders by their path, without looping", () => {
+    const raw = [
+      { id: "2", name: "2026", parents: ["1"] },
+      { id: "1", name: "Invoices", parents: ["root"] },
+      { id: "x", name: "A", parents: ["y"] },
+      { id: "y", name: "B", parents: ["x"] },
+    ];
+    expect(folderPaths(raw).map((f) => f.name)).toEqual(["A / B", "B / A", "Invoices", "Invoices / 2026"].sort());
   });
 });
