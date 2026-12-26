@@ -13,6 +13,8 @@ const label: Record<string, string> = {
   succeeded: "Done",
   failed: "Failed",
   skipped: "Skipped",
+  sleeping: "Waiting",
+  held: "Held",
 };
 
 function Marker({ status }: { status: string }) {
@@ -23,6 +25,7 @@ function Marker({ status }: { status: string }) {
         "relative z-10 grid size-[18px] place-items-center rounded-full border-2 border-input bg-card",
         status === "succeeded" && "border-success bg-success text-background",
         status === "failed" && "border-destructive bg-destructive text-background",
+        (status === "sleeping" || status === "held") && "border-sun",
         status === "sending" && "animate-spin border-sun border-r-transparent motion-reduce:animate-none",
       )}
     >
@@ -51,6 +54,23 @@ function Job({ name, status, detail }: { name: string; status: string; detail?: 
   );
 }
 
+const jobName: Record<string, string> = {
+  Condition: "Check condition",
+  Wait: "Wait",
+  "Daily Digest": "Daily digest",
+  Notion: "Add to Notion",
+  "Custom Webhook": "Send to webhook",
+};
+
+// these decide what happens but send nothing
+const CONTROL = ["Condition", "Wait", "Daily Digest"];
+
+// a sleeping step stores when it wakes
+const jobDetail = (status: string, detail: string | null) =>
+  status === "sleeping" && detail
+    ? `Continues at ${new Date(detail).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
+    : detail;
+
 function ago(date: string) {
   const s = Math.max(0, (Date.now() - new Date(date).getTime()) / 1000);
   if (s < 60) return "just now";
@@ -63,11 +83,14 @@ function ago(date: string) {
 function FileCard({ runs }: { runs: ActivityRun[] }) {
   const running = runs.some((r) => isActive(r.status));
   const failed = runs.some((r) => r.status === "failed");
-  const nothingSent = runs.every((r) => r.steps.every((s) => s.type === "Condition" || s.status === "skipped"));
+  const nothingSent = runs.every((r) => r.steps.every((s) => CONTROL.includes(s.type) || s.status === "skipped"));
   const [open, setOpen] = useState<boolean | null>(null);
   // running and failed cards stay open unless closed by hand
   const expanded = open ?? (running || failed || Date.now() - new Date(runs[0].createdAt).getTime() < 60_000);
-  const state = running ? "Running" : failed ? "Failed" : nothingSent ? "Skipped" : "Done";
+  const waiting = runs.some((r) => r.status === "sleeping");
+  const held = runs.some((r) => r.steps.some((s) => s.status === "held"));
+  const state = running ? "Running" : failed ? "Failed" : waiting ? "Waiting" : held ? "Held" : nothingSent ? "Skipped" : "Done";
+  const isDigest = runs[0].triggerKey.startsWith("digest:");
 
   return (
     <li
@@ -86,7 +109,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
           <FileText className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{runs[0].fileName}</span>
+          <span className="block truncate text-sm font-medium">{isDigest ? "Daily digest" : runs[0].fileName}</span>
           <span className="block text-xs text-muted-foreground" suppressHydrationWarning>
             {ago(runs[0].createdAt)}
           </span>
@@ -108,13 +131,13 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
             <div key={run.id} className="pt-1">
               <p className="pb-1 text-xs text-muted-foreground">{run.workflow.name}</p>
               <ol>
-                <Job name="File captured" status="succeeded" />
+                <Job name={isDigest ? "Files collected" : "File captured"} status="succeeded" />
                 {run.steps.map((s) => (
                   <Job
                     key={s.nodeId}
-                    name={s.type === "Condition" ? "Check condition" : s.type === "Notion" ? "Add to Notion" : `Send to ${s.type}`}
+                    name={jobName[s.type] ?? `Send to ${s.type}`}
                     status={s.status}
-                    detail={s.detail}
+                    detail={jobDetail(s.status, s.detail)}
                   />
                 ))}
                 {!run.steps.length && <Job name="Starting" status={run.status} />}
@@ -130,7 +153,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
           rel="noreferrer"
           className="block border-t px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
         >
-          Open in Drive
+          {runs[0].triggerKey.startsWith("hook:") ? "Open link" : "Open in Drive"}
         </a>
       )}
     </li>

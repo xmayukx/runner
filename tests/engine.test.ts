@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { queueRunsForChanges, type ChangePage } from "@/lib/engine/changes";
 import { takeCredit } from "@/lib/engine/credits";
-import { abandonRun, executeRun, type Senders } from "@/lib/engine/execute";
+import { abandonRun, executeRun, nextWake, type Senders } from "@/lib/engine/execute";
 import { planSteps } from "@/lib/engine/graph";
 import { fillTemplate } from "@/lib/engine/template";
 import { checkRule } from "@/lib/engine/rules";
 import { folderPaths } from "@/lib/folders";
+import { queueDigests } from "@/lib/engine/digest";
+import { queueHookRun } from "@/lib/engine/hooks";
+import { isPublicAddress, safePost } from "@/lib/safe-post";
 import { disconnect, saveDiscord } from "@/lib/connections";
 import { deleteWorkflow, duplicateWorkflow, renameWorkflow } from "@/lib/workflows";
 
@@ -33,6 +36,7 @@ const senders = {
   sendDiscord: send("discord"),
   sendSlack: send("slack"),
   createNotionPage: send("notion"),
+  postWebhook: send("webhook"),
 } as Senders;
 
 async function makeUser(id: string, credits = "10") {
@@ -401,5 +405,116 @@ describe("folder choice", () => {
       { id: "y", name: "B", parents: ["x"] },
     ];
     expect(folderPaths(raw).map((f) => f.name)).toEqual(["A / B", "B / A", "Invoices", "Invoices / 2026"].sort());
+  });
+});
+
+// trigger -> one control block -> Discord
+const through = (type: string, metadata: object, trigger: object = {}) => ({
+  nodes: JSON.stringify([
+    { id: "t", type: "Google Drive", data: { metadata: trigger } },
+    { id: "m", type, data: { metadata } },
+    { id: "d", type: "Discord" },
+  ]),
+  edges: JSON.stringify([
+    { source: "t", target: "m" },
+    { source: "m", target: "d" },
+  ]),
+});
+const recorder = () => {
+  const got: string[] = [];
+  return { got, send: { ...senders, sendDiscord: async (_: string, c: string) => void got.push(c) } as Senders };
+};
+const statuses = async (runId: string) =>
+  (await db.runStep.findMany({ where: { runId }, orderBy: { position: "asc" } })).map((s) => s.status);
+const wakeNow = (runId: string) =>
+  db.runStep.updateMany({ where: { runId, status: "sleeping" }, data: { detail: new Date(0).toISOString() } });
+
+describe("waiting", () => {
+  const start = async () => {
+    await makeUser("u1");
+    const flow = await makeFlow("u1", through("Wait", { minutes: 5 }));
+    return { flow, runId: await queueOne("u1") };
+  };
+
+  it("sends nothing until the delay is over, then sends once", async () => {
+    const { runId } = await start();
+    const { got, send } = recorder();
+    expect(await executeRun(runId, true, send)).toBe("sleeping");
+    expect(await executeRun(runId, true, send)).toBe("sleeping");
+    expect(got).toEqual([]);
+    expect(Date.parse(await nextWake(runId))).toBeGreaterThan(Date.now() + 4 * 60_000);
+    await wakeNow(runId);
+    expect(await executeRun(runId, true, send)).toBe("succeeded");
+    expect(got).toEqual(["hi"]);
+  });
+
+  it("drops the send if the workflow was turned off meanwhile", async () => {
+    const { flow, runId } = await start();
+    const { got, send } = recorder();
+    await executeRun(runId, true, send);
+    await db.workflows.update({ where: { id: flow.id }, data: { publish: false } });
+    await wakeNow(runId);
+    await executeRun(runId, true, send);
+    expect(await statuses(runId)).toEqual(["skipped", "skipped"]);
+    expect(got).toEqual([]);
+  });
+});
+
+describe("daily digest", () => {
+  const nine = new Date("2026-03-01T09:00:10Z");
+
+  it("holds files, then sends them together once", async () => {
+    await makeUser("u1");
+    await makeFlow("u1", through("Daily Digest", { at: 540 }));
+    await db.workflows.updateMany({ data: { discordTemplate: "{file_name}" } });
+    await queueRunsForChanges("u1", drive(file("a"), file("b")));
+    const ids = (await db.run.findMany({ orderBy: { triggerKey: "asc" } })).map((r) => r.id);
+    const { got, send } = recorder();
+    for (const id of ids) await executeRun(id, true, send);
+    expect(await statuses(ids[0])).toEqual(["held", "skipped"]);
+    expect(await queueDigests(new Date("2026-03-01T08:00:00Z"))).toEqual([]);
+
+    const [digest] = await queueDigests(nine);
+    expect(await queueDigests(nine)).toHaveLength(1); // still the same unstarted run
+    await executeRun(digest.id, true, send);
+    expect(got).toEqual(["a.pdf\nb.pdf"]);
+    expect(await statuses(digest.id)).toEqual(["succeeded"]);
+    expect(await queueDigests(new Date("2026-03-02T09:00:00Z"))).toEqual([]);
+  });
+});
+
+describe("webhooks", () => {
+  const key = "secret-key";
+
+  it("starts a run only with the right key, while on", async () => {
+    await makeUser("u1");
+    const flow = await makeFlow("u1", through("Condition", {}, { hookKey: key }));
+    expect((await queueHookRun(flow.id, "wrong", {})).status).toBe(404);
+    expect((await queueHookRun("nope", key, {})).status).toBe(404);
+
+    expect((await queueHookRun(flow.id, key, { name: "x.pdf", url: "javascript:alert(1)", id: "1" })).status).toBe(202);
+    await queueHookRun(flow.id, key, { id: "1" });
+    const runs = await db.run.findMany();
+    expect(runs.map((r) => [r.fileName, r.fileUrl])).toEqual([["x.pdf", null]]);
+
+    await db.workflows.update({ where: { id: flow.id }, data: { publish: false } });
+    expect((await queueHookRun(flow.id, key, {})).status).toBe(409);
+  });
+
+  it("does not copy the secret link to a duplicate", async () => {
+    await makeUser("u1");
+    const flow = await makeFlow("u1", through("Condition", {}, { hookKey: key }));
+    await duplicateWorkflow("u1", flow.id);
+    const copy = await db.workflows.findFirstOrThrow({ where: { id: { not: flow.id } } });
+    expect(copy.nodes).not.toContain(key);
+  });
+
+  it("refuses to post to private addresses", async () => {
+    for (const a of ["127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.0.1", "100.100.0.1", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "2002:7f00:1::"])
+      expect([a, isPublicAddress(a)]).toEqual([a, false]);
+    expect(isPublicAddress("93.184.216.34")).toBe(true);
+    expect(isPublicAddress("2606:4700::1111")).toBe(true);
+    for (const url of ["http://example.com", "https://127.0.0.1/", "https://[::1]/", "https://localhost/", "https://2130706433/", "ftp://x"])
+      await expect(safePost(url, {})).rejects.toThrow();
   });
 });

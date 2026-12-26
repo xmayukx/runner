@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { listDriveChanges, startDriveWatch } from "@/lib/drive";
 import { inngest } from "@/lib/inngest";
 import { queueRunsForChanges } from "./changes";
-import { abandonRun, executeRun } from "./execute";
+import { queueDigests } from "./digest";
+import { abandonRun, executeRun, nextWake } from "./execute";
 
 const RETRIES = 3;
 
@@ -33,8 +34,31 @@ export const runWorkflow = inngest.createFunction(
     onFailure: async ({ event }) => abandonRun(event.data.event.data.runId),
   },
   { event: "run/requested" },
-  async ({ event, step, attempt }) =>
-    step.run("execute", () => executeRun(event.data.runId, attempt >= RETRIES)),
+  async ({ event, step, attempt }) => {
+    const { runId } = event.data;
+    // a Wait block ends the pass; sleeping costs no server time
+    for (let pass = 0; ; pass++) {
+      const status = await step.run(`execute-${pass}`, () => executeRun(runId, attempt >= RETRIES));
+      if (status !== "sleeping") return status;
+      const until = await step.run(`next-wake-${pass}`, () => nextWake(runId));
+      await step.sleepUntil(`wait-${pass}`, until);
+    }
+  },
+);
+
+export const sendDigests = inngest.createFunction(
+  { id: "send-daily-digests" },
+  { cron: "0,30 * * * *" },
+  async ({ step }) => {
+    const runs = await step.run("queue-digests", () => queueDigests());
+    if (runs.length) {
+      await step.sendEvent(
+        "start-digests",
+        runs.map(({ id, userId }) => ({ id, name: "run/requested", data: { runId: id, userId } })),
+      );
+    }
+    return { started: runs.length };
+  },
 );
 
 export const renewWatches = inngest.createFunction(
@@ -65,4 +89,4 @@ export const renewWatches = inngest.createFunction(
   },
 );
 
-export const functions = [driveChanged, runWorkflow, renewWatches];
+export const functions = [driveChanged, runWorkflow, renewWatches, sendDigests];

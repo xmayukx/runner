@@ -1,5 +1,5 @@
 "use client";
-import { describeRule } from "@/lib/engine/rules";
+import { blockSummary } from "@/lib/blocks";
 import { EditorCanvasCardType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/providers/editor-provider";
@@ -32,6 +32,7 @@ function EditorCanvasCardSingle({ data }: { data: EditorCanvasCardType }) {
           status === "succeeded" && "border-success",
           status === "failed" && "border-destructive",
           status === "sending" && "border-sun ring-4 ring-sun/20",
+          (status === "sleeping" || status === "held") && "border-sun",
         )}
       >
         <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-input bg-accent">
@@ -40,13 +41,7 @@ function EditorCanvasCardSingle({ data }: { data: EditorCanvasCardType }) {
         <span className="min-w-0">
           <span className="block text-sm font-semibold">{data.title}</span>
           <span className="block text-xs text-muted-foreground">
-            {data.type === "Google Drive"
-              ? data.metadata?.folder
-                ? `New files in ${data.metadata.folder.name}`
-                : "When a new file is added"
-              : data.type === "Condition"
-                ? (describeRule(data.metadata?.rule) ?? "Click to set a rule")
-                : data.description}
+            {blockSummary(data.type, data.metadata) ?? data.description}
           </span>
         </span>
       </div>

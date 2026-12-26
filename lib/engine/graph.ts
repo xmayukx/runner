@@ -1,6 +1,13 @@
 import type { Rule } from "./rules";
 
-export type GraphNode = { id: string; type: string; rule?: Rule };
+// per-block settings live in the node's metadata
+export type Settings = {
+  rule?: Rule; // Condition
+  minutes?: number; // Wait
+  at?: number; // Daily Digest: minutes after midnight, UTC
+  url?: string; // Custom Webhook
+};
+export type GraphNode = { id: string; type: string } & Settings;
 export type GraphStep = GraphNode & { parents: string[] };
 
 const TRIGGERS = new Set(["Google Drive", "Trigger"]);
@@ -26,7 +33,10 @@ export function watchedFolder(nodesJson: string | null): string | null {
  */
 export function planSteps(nodesJson: string | null, edgesJson: string | null): GraphStep[] {
   const nodes = new Map<string, GraphNode>(
-    parseList(nodesJson).map((n) => [n.id, { id: n.id, type: n.type, rule: n.data?.metadata?.rule }]),
+    parseList(nodesJson).map((n) => {
+      const { rule, minutes, at, url } = n.data?.metadata ?? {};
+      return [n.id, { id: n.id, type: n.type, rule, minutes, at, url }];
+    }),
   );
   const edges = parseList(edgesJson).filter((e) => nodes.has(e.source) && nodes.has(e.target));
   const hasParent = new Set(edges.map((e) => e.target));

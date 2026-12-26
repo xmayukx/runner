@@ -139,8 +139,7 @@ export const EditorCanvasDefaultCardTypes = {
   },
   Notion: { description: "Create entries directly in notion.", type: "Action" },
   "Custom Webhook": {
-    description:
-      "Connect any app that has an API key and send data to your applicaiton.",
+    description: "Send file details to another app",
     type: "Action",
   },
   Discord: {
@@ -160,9 +159,10 @@ export const EditorCanvasDefaultCardTypes = {
     type: "Action",
   },
   Wait: {
-    description: "Delay the next action step by using the wait timer.",
+    description: "Pause before the next blocks",
     type: "Action",
   },
+  "Daily Digest": { description: "Collect files and send once a day", type: "Action" },
 };
 
 export const CONNECTIONS: Connection[] = [

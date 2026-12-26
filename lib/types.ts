@@ -102,7 +102,8 @@ export type EditorCanvasTypes =
   | "Google Calendar"
   | "Trigger"
   | "Action"
-  | "Wait";
+  | "Wait"
+  | "Daily Digest";
 
 export type EditorCanvasCardType = {
   title: string;
