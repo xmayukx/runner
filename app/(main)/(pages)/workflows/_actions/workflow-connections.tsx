@@ -1,4 +1,6 @@
 "use server";
+
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { Option } from "@/store/store";
@@ -39,6 +41,7 @@ export const onCreateNodeTemplate = async (
 
   // scoped by owner: someone else's workflow id updates nothing
   const { count } = await db.workflows.updateMany({ where: { id: workflowId, userId }, data });
+  revalidatePath("/", "layout");
   if (count) return `${type} template saved`;
 };
 
@@ -59,6 +62,7 @@ export const onCreateWorkflow = async (name: string, description: string) => {
       },
     });
 
+    revalidatePath("/", "layout");
     if (workflow) return { message: "workflow created" };
     return { message: "workflow not created" };
   }

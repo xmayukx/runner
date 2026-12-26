@@ -1,5 +1,8 @@
 import { Page } from "@/components/global/page";
 import { CONNECTIONS } from "@/lib/constants";
+import { db } from "@/lib/db";
+import { routeTypes } from "@/lib/route";
+import { requireUserId } from "@/lib/session";
 import React from "react";
 import { ConnectionCard } from "./_components/connection-card";
 import { getUserData } from "./_actions/get-user";
@@ -10,7 +13,20 @@ type Props = {
 
 async function ConnectionsPage({ searchParams }: Props) {
   const { error } = await searchParams;
-  const user = await getUserData();
+  const userId = await requireUserId();
+  const [user, discord, slack, notion, workflows] = await Promise.all([
+    getUserData(),
+    db.discordWebhook.findFirst({ where: { userId }, select: { guildName: true } }),
+    db.slack.findFirst({ where: { userId }, select: { teamName: true } }),
+    db.notion.findFirst({ where: { userId }, select: { workspaceName: true } }),
+    db.workflows.findMany({ where: { userId }, select: { id: true, name: true, nodes: true, edges: true } }),
+  ]);
+  const accounts: Record<string, string | undefined> = {
+    Discord: discord?.guildName,
+    Slack: slack?.teamName,
+    Notion: notion?.workspaceName,
+  };
+  const routes = workflows.map((w) => ({ id: w.id, name: w.name, types: routeTypes(w.nodes, w.edges) }));
   // Google Drive is granted at sign-in, so it is always connected
   const connections: Record<string, boolean> = { "Google Drive": true };
   user?.connections.forEach((c) => (connections[c.type] = true));
@@ -31,6 +47,8 @@ async function ConnectionsPage({ searchParams }: Props) {
             type={connection.title}
             icon={connection.image}
             connected={connections}
+            account={accounts[connection.title]}
+            usedBy={routes.filter((r) => r.types.includes(connection.title))}
             manage
           />
         ))}

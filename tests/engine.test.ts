@@ -1,3 +1,4 @@
+import { overview } from "@/lib/overview";
 import { placeStep } from "@/lib/add-step";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
@@ -559,5 +560,33 @@ describe("adding a step by tapping", () => {
   });
   it("starts an empty canvas", () => {
     expect(placeStep([], [])).toEqual({ parentId: undefined, position: { x: 0, y: 0 } });
+  });
+});
+
+describe("dashboard overview", () => {
+  it("lists what needs attention, for this user only", async () => {
+    await db.user.create({ data: { clerkId: "dash", email: "dash@example.com", credits: "0", creditBalance: 0 } });
+    const flow = await db.workflows.create({ data: { userId: "dash", name: "W", description: "", publish: true } });
+    await db.run.create({
+      data: {
+        workflowId: flow.id,
+        userId: "dash",
+        triggerKey: "f1",
+        fileName: "a.pdf",
+        status: "failed",
+        steps: { create: [{ nodeId: "n", type: "Slack", position: 0, status: "failed", detail: "channel_not_found" }] },
+      },
+    });
+
+    const data = await overview("dash");
+    expect(data.problems.map((p) => p.title)).toEqual([
+      "Runner is not listening to your Drive",
+      "You are out of credits",
+      "a.pdf did not get through",
+    ]);
+    expect(data.problems[2].text).toBe("Slack: channel_not_found");
+    expect(data.stats).toMatchObject({ files: 1, sent: 0, rate: 0, on: 1 });
+    expect(data.setup?.map((s) => s.done)).toEqual([false, true, true, false]);
+    expect((await overview("someone-else")).recent).toEqual([]);
   });
 });

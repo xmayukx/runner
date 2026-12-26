@@ -259,15 +259,17 @@ const EditorCanvas = (props: Props) => {
 
   const onToggle = async (next: boolean) => {
     setPublishing(true);
+    setPublished(next); // show it at once; put back if the server says no
     try {
       if (!(await save())) throw new Error("Not saved");
       const result = await onFlowPublish(id, next);
-      if (result.ok) setPublished(next);
+      if (!result.ok) setPublished(!next);
       toast({
         title: result.ok ? (next ? "Workflow on" : "Workflow off") : "Not turned on",
         description: result.message,
       });
     } catch {
+      setPublished(!next);
       toast({ title: "Something went wrong", description: "Please try again." });
     }
     setPublishing(false);
@@ -385,7 +387,7 @@ const EditorCanvas = (props: Props) => {
             onConfirm={testRun}
           />
           <Button variant="outline" className="h-9 px-3" disabled={publishing || unavailable} onClick={() => onToggle(!published)}>
-            {publishing ? "Working" : published ? "Turn off" : "Turn on"}
+            {published ? "Turn off" : "Turn on"}
           </Button>
         </header>
 

@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { clearActivityCache } from "@/components/activity/use-activity";
 import { TEMPLATES } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 import { useBilling } from "@/providers/billing-provider";
@@ -28,7 +29,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { onNavData } from "./actions";
 import Search from "./search";
 
 const groups = [
@@ -52,6 +52,13 @@ const groups = [
 ];
 
 const KEY = "runner:sidebar-collapsed";
+type NavData = {
+  tier: string | null;
+  credits: string | null;
+  workflows: { id: string; name: string }[];
+  runs: number;
+  connections: number;
+};
 const pages = groups.flatMap((g) => g.items);
 const tabs = pages.filter((p) => ["/dashboard", "/workflows", "/logs"].includes(p.href));
 const more = pages.filter((p) => !tabs.includes(p));
@@ -62,7 +69,7 @@ export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const { credits, tier, setCredits, setTier } = useBilling();
 
-  const [nav, setNav] = useState<Awaited<ReturnType<typeof onNavData>> | null>(null);
+  const [nav, setNav] = useState<NavData | null>(null);
   const [searching, setSearching] = useState(false);
   const newWorkflow = useNewWorkflow();
   const active = (href: string) => path === href || path.startsWith(`${href}/`);
@@ -74,14 +81,17 @@ export default function Sidebar() {
   };
 
   useEffect(() => {
-    void onNavData()
-      .then((data) => {
+    void fetch("/api/nav", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((data: NavData) => {
         setNav(data);
         if (data.credits !== null) setCredits(data.credits);
         if (data.tier !== null) setTier(data.tier);
       })
       .catch(() => {});
   }, [path]);
+
+  useEffect(() => clearActivityCache, []);
 
   const toggle = () =>
     setCollapsed((value) => {

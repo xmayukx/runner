@@ -1,8 +1,12 @@
 "use client";
+import Filters from "@/components/global/filters";
+import SearchField from "@/components/global/search-field";
+import { ago } from "@/lib/ago";
+import { duration } from "@/lib/blocks";
 import { cn } from "@/lib/utils";
-import { Check, FileText, Search, X } from "lucide-react";
+import { Check, FileText, X } from "lucide-react";
 import React, { useState } from "react";
-import { type Activity, type ActivityRun, isActive } from "./use-activity";
+import { type Activity, type ActivityRun, isActive, RUN_LIMIT } from "./use-activity";
 
 const label: Record<string, string> = {
   waiting: "Waiting",
@@ -35,7 +39,7 @@ function Marker({ status }: { status: string }) {
   );
 }
 
-function Job({ name, status, detail }: { name: string; status: string; detail?: string | null }) {
+function Job({ name, status, detail, ms }: { name: string; status: string; detail?: string | null; ms?: number | null }) {
   return (
     <li className="relative grid grid-cols-[18px_1fr_auto] gap-x-2.5 py-1.5 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:left-2 [&:not(:last-child)]:before:top-6 [&:not(:last-child)]:before:h-[calc(100%-18px)] [&:not(:last-child)]:before:w-0.5 [&:not(:last-child)]:before:bg-border">
       <Marker status={status} />
@@ -49,6 +53,7 @@ function Job({ name, status, detail }: { name: string; status: string; detail?: 
       </span>
       <span className={cn("text-xs text-muted-foreground", status === "sending" && "text-foreground")}>
         {label[status] ?? status}
+        {ms != null && ` · ${duration(ms)}`}
       </span>
     </li>
   );
@@ -70,14 +75,6 @@ const jobDetail = (status: string, detail: string | null) =>
   status === "sleeping" && detail
     ? `Continues at ${new Date(detail).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
     : detail;
-
-function ago(date: string) {
-  const s = Math.max(0, (Date.now() - new Date(date).getTime()) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
 
 /** One card per file, listing every workflow it started. */
 function FileCard({ runs }: { runs: ActivityRun[] }) {
@@ -138,6 +135,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
                     name={jobName[s.type] ?? `Send to ${s.type}`}
                     status={s.status}
                     detail={jobDetail(s.status, s.detail)}
+                    ms={s.durationMs}
                   />
                 ))}
                 {!run.steps.length && <Job name="Starting" status={run.status} />}
@@ -160,33 +158,55 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
   );
 }
 
+const STATUS: Record<string, (runs: ActivityRun[]) => boolean> = {
+  All: () => true,
+  Running: (runs) => runs.some((r) => isActive(r.status) || r.status === "sleeping"),
+  Failed: (runs) => runs.some((r) => r.status === "failed"),
+  Done: (runs) => runs.every((r) => r.status === "succeeded"),
+};
+
 export default function ActivityFeed({ data, error }: { data: Activity | null; error: boolean }) {
   const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("All");
+  const [workflow, setWorkflow] = useState("");
 
+  const names = new Map((data?.runs ?? []).map((r) => [r.workflowId, r.workflow.name]));
   const files = new Map<string, ActivityRun[]>();
   for (const run of data?.runs ?? []) {
     if (!run.fileName.toLowerCase().includes(query.toLowerCase())) continue;
+    if (workflow && run.workflowId !== workflow) continue;
     files.set(run.triggerKey, [...(files.get(run.triggerKey) ?? []), run]);
   }
+  for (const [key, runs] of files) if (!STATUS[status](runs)) files.delete(key);
+  const filtered = !!query || !!workflow || status !== "All";
 
   return (
     <div className="flex flex-col gap-2.5">
-      <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-muted-foreground focus-within:border-ring">
-        <Search className="size-4" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search files"
-          aria-label="Search files"
-          className="w-full bg-transparent text-sm text-foreground outline-none"
-        />
-      </label>
+      <SearchField value={query} onChange={setQuery} label="Search files" />
+      <div className="flex flex-wrap gap-2">
+        <Filters label="Status" options={Object.keys(STATUS)} value={status} onChange={setStatus} />
+        {names.size > 1 && (
+          <select
+            aria-label="Workflow"
+            value={workflow}
+            onChange={(e) => setWorkflow(e.target.value)}
+            className="min-w-0 max-w-full rounded-lg border bg-background px-2 py-2 text-sm"
+          >
+            <option value="">All workflows</option>
+            {[...names].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       {error && <p role="alert" className="text-sm text-destructive">Could not refresh activity. Trying again.</p>}
       {!data && !error && <p className="text-sm text-muted-foreground">Loading activity</p>}
       {data && !files.size && (
         <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-          {query
-            ? "No file matches that search."
+          {filtered
+            ? "No file in the latest runs matches."
             : data.listening
               ? "Add a new file to your Drive and it will appear here."
               : "Turn a workflow on, then add a file to your Drive."}
@@ -197,6 +217,9 @@ export default function ActivityFeed({ data, error }: { data: Activity | null; e
           <FileCard key={key} runs={runs} />
         ))}
       </ul>
+      {data && data.runs.length >= RUN_LIMIT && (
+        <p className="text-xs text-muted-foreground">Showing the latest {RUN_LIMIT} runs.</p>
+      )}
     </div>
   );
 }

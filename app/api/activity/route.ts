@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     db.run.findMany({
       where: { userId, workflowId },
       orderBy: { createdAt: "desc" },
-      take: 30,
+      take: 50,
       select: {
         id: true,
         workflowId: true,
