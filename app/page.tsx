@@ -2,10 +2,10 @@ import { HeroStory } from "@/components/landing/hero-story";
 import { Playground } from "@/components/landing/playground";
 import { Finish, Nav, Pricing, Showcase } from "@/components/landing/sections";
 import { clashDisplay } from "@/lib/fonts";
-import { currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 
 export default async function Home() {
-  const signedIn = !!(await currentUser());
+  const signedIn = !!(await auth()).userId;
   const cta = signedIn ? "Open Runner" : "Start free";
   const display = clashDisplay.className;
 
