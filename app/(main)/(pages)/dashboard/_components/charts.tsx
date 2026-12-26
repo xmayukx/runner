@@ -19,7 +19,7 @@ export default function Charts({ days, completed, failed, outcomes }: Props) {
           layout="stacked"
           categories={days}
           series={[
-            { id: "completed", name: "Completed or running", color: "hsl(var(--primary))", values: completed },
+            { id: "completed", name: "Completed or running", color: "hsl(226 15% 48%)", values: completed },
             { id: "failed", name: "Failed", color: "hsl(var(--destructive))", values: failed },
           ]}
         />

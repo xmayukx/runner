@@ -25,8 +25,8 @@ function Marker({ status }: { status: string }) {
         "relative z-10 grid size-[18px] place-items-center rounded-full border-2 border-input bg-card",
         status === "succeeded" && "border-success bg-success text-background",
         status === "failed" && "border-destructive bg-destructive text-background",
-        (status === "sleeping" || status === "held") && "border-sun",
-        status === "sending" && "animate-spin border-sun border-r-transparent motion-reduce:animate-none",
+        (status === "sleeping" || status === "held") && "border-muted-foreground",
+        status === "sending" && "animate-spin border-foreground border-r-transparent motion-reduce:animate-none",
       )}
     >
       {status === "succeeded" && <Check className="size-3" strokeWidth={3} />}
@@ -47,7 +47,7 @@ function Job({ name, status, detail }: { name: string; status: string; detail?: 
           </span>
         )}
       </span>
-      <span className={cn("text-xs text-muted-foreground", status === "sending" && "text-sun")}>
+      <span className={cn("text-xs text-muted-foreground", status === "sending" && "text-foreground")}>
         {label[status] ?? status}
       </span>
     </li>
@@ -96,7 +96,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
     <li
       className={cn(
         "rounded-xl border bg-card animate-in fade-in slide-in-from-top-2 motion-reduce:animate-none",
-        running && "border-sun/60",
+        running && "border-input",
         failed && !running && "border-destructive/60",
       )}
     >
@@ -105,7 +105,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
         onClick={() => setOpen(!expanded)}
         className="flex w-full items-center gap-3 p-3 text-left"
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-input bg-accent text-primary">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-input bg-accent text-muted-foreground">
           <FileText className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -117,7 +117,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
         <span
           className={cn(
             "rounded-full border border-input px-2 py-0.5 text-xs text-muted-foreground",
-            state === "Running" && "border-sun bg-sun text-background",
+            state === "Running" && "border-muted-foreground text-foreground",
             state === "Failed" && "text-destructive",
             state === "Done" && "text-success",
           )}

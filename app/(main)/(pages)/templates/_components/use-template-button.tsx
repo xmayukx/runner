@@ -16,7 +16,7 @@ export default function UseTemplateButton({ id, name }: { id: string; name: stri
     setBusy(false);
   };
   return (
-    <Button onClick={add} disabled={busy} aria-label={`Use template: ${name}`}>
+    <Button variant="outline" onClick={add} disabled={busy} aria-label={`Use template: ${name}`}>
       {busy ? "Adding" : "Use template"}
     </Button>
   );

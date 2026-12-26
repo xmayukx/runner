@@ -1,3 +1,4 @@
+import { Page } from "@/components/global/page";
 import { applyCheckout } from "@/lib/apply-checkout";
 import { auth } from "@clerk/nextjs/server";
 import React from "react";
@@ -10,7 +11,7 @@ type Props = {
   }>;
 };
 
-async function Page(props: Props) {
+async function BillingPage(props: Props) {
   const { session_id } = await props.searchParams;
 
   const { userId } = await auth();
@@ -22,13 +23,10 @@ async function Page(props: Props) {
     await applyCheckout(stripe, session_id, userId);
   }
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="sticky top-0 z-[10] flex items-center justify-between border-b bg-background/50 p-6 text-4xl backdrop-blur-lg">
-        <span>Billing</span>
-      </h1>
+    <Page title="Billing" description="Each message a workflow sends uses a credit.">
       <BillingDashboard />
-    </div>
+    </Page>
   );
 }
 
-export default Page;
+export default BillingPage;

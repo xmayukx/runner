@@ -1,33 +1,16 @@
 "use client";
-import WorkflowForm from "@/components/forms/workflow-form";
-import CustomModal from "@/components/global/custom-modal";
 import { Button } from "@/components/ui/button";
-import { useBilling } from "@/providers/billing-provider";
-import { useModal } from "@/providers/modal-provider";
-import { Plus, Workflow } from "lucide-react";
+import { Plus } from "lucide-react";
 import React from "react";
+import { useNewWorkflow } from "./use-new-workflow";
 
-function WorkflowButton() {
-  const { setOpen, setClose } = useModal();
-  const { credits } = useBilling();
-  const handleClick = () => {
-    setOpen(
-      <CustomModal
-        title="Create a workflow automation"
-        subheading="Workflows are powerful that help you automate tasks"
-      >
-        <WorkflowForm />
-      </CustomModal>,
-    );
-  };
+// the sidebar has this button on wider screens
+export default function WorkflowButton() {
+  const { open, disabled } = useNewWorkflow();
   return (
-    <Button
-      size={"icon"}
-      {...(credits !== "0" ? { onClick: handleClick } : { disabled: true })}
-    >
-      <Plus />
+    <Button onClick={open} disabled={disabled} className="gap-2 md:hidden">
+      <Plus className="size-4" />
+      New workflow
     </Button>
   );
 }
-
-export default WorkflowButton;

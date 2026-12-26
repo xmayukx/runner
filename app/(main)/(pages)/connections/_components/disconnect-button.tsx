@@ -14,7 +14,7 @@ export default function DisconnectButton({ app }: { app: string }) {
   };
   return (
     <>
-      <Button variant="ghost" size="sm" className="mt-2 text-muted-foreground" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="sm" className="self-start px-0 text-muted-foreground" onClick={() => setOpen(true)}>
         Disconnect
       </Button>
       <ConfirmDialog

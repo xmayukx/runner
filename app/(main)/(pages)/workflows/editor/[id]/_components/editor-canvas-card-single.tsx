@@ -32,8 +32,8 @@ function EditorCanvasCardSingle({ data }: { data: EditorCanvasCardType }) {
           selected && "border-primary",
           status === "succeeded" && "border-success",
           status === "failed" && "border-destructive",
-          status === "sending" && "border-sun ring-4 ring-sun/20",
-          (status === "sleeping" || status === "held") && "border-sun",
+          status === "sending" && "border-foreground ring-4 ring-foreground/10",
+          (status === "sleeping" || status === "held") && "border-muted-foreground",
         )}
       >
         <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-input bg-accent">
