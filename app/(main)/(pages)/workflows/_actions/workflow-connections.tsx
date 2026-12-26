@@ -43,17 +43,8 @@ export const onCreateNodeTemplate = async (
 };
 
 export const onGetWorkflows = async () => {
-  const user = await currentUser();
-
-  if (user) {
-    const workflows = await db.workflows.findMany({
-      where: {
-        userId: user.id,
-      },
-    });
-
-    if (workflows) return workflows;
-  }
+  const userId = await requireUserId();
+  return db.workflows.findMany({ where: { userId } });
 };
 
 export const onCreateWorkflow = async (name: string, description: string) => {
