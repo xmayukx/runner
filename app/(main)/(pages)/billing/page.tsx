@@ -5,15 +5,13 @@ import Stripe from "stripe";
 import BillingDashboard from "./_components/billing-dashboard";
 
 type Props = {
-  searchParams?: {
+  searchParams: Promise<{
     [key: string]: string | undefined;
-  };
+  }>;
 };
 
 async function Page(props: Props) {
-  const { session_id } = props.searchParams ?? {
-    session_id: "",
-  };
+  const { session_id } = await props.searchParams;
 
   const { userId } = await auth();
   if (session_id && userId) {

@@ -24,7 +24,7 @@ export function TooltipPositioner({
   return (
     <span
       ref={position.floatingRef as Ref<HTMLSpanElement>}
-      {...(!present && ({ inert: "" } as object))}
+      inert={!present}
       aria-hidden={!present || undefined}
       className="pointer-events-none fixed left-0 top-0 z-[9999] w-max"
       style={{ visibility: "hidden", maxWidth: "calc(100vw - 16px)" }}

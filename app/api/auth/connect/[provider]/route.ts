@@ -3,8 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(req: NextRequest, { params }: { params: { provider: string } }) {
-  const provider = params.provider as Provider;
+export async function GET(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
+  const provider = (await params).provider as Provider;
   const { userId } = await auth();
   const authorize = Object.hasOwn(PROVIDERS, provider) && PROVIDERS[provider]();
   if (!userId || !authorize) {
