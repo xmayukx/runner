@@ -1,0 +1,1 @@
+ALTER TABLE "RunStep" ADD COLUMN "durationMs" INTEGER;

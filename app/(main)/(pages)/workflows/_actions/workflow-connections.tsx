@@ -68,7 +68,15 @@ export const onGetNodesEdges = async (flowId: string) => {
   const userId = await requireUserId();
   const nodesEdges = await db.workflows.findFirst({
     where: { id: flowId, userId },
-    select: { name: true, publish: true, nodes: true, edges: true },
+    select: {
+      name: true,
+      publish: true,
+      nodes: true,
+      edges: true,
+      discordTemplate: true,
+      slackTemplate: true,
+      notionTemplate: true,
+    },
   });
   if (nodesEdges) return nodesEdges;
 };

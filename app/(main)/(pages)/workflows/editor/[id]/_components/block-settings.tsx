@@ -12,7 +12,9 @@ import { getBlockSettings } from "../_actions/block-settings";
 
 type App = "Discord" | "Slack" | "Notion";
 
-export default function BlockSettings({ workflowId, type }: { workflowId: string; type: App }) {
+type Props = { workflowId: string; type: App; onSaved: (message: string) => void };
+
+export default function BlockSettings({ workflowId, type, onSaved }: Props) {
   const [target, setTarget] = useState<string | null>();
   const [message, setMessage] = useState("");
   const [channels, setChannels] = useState<Option[]>([]);
@@ -81,6 +83,7 @@ export default function BlockSettings({ workflowId, type }: { workflowId: string
       const result = await onCreateNodeTemplate(message, type, workflowId, channels);
       if (!result) throw new Error("Not saved");
       setSaved(current);
+      onSaved(message);
       toast({ title: "Message saved" });
     });
 
@@ -151,7 +154,7 @@ export default function BlockSettings({ workflowId, type }: { workflowId: string
           {current === saved ? "Saved" : "Save message"}
         </Button>
         <Button variant="outline" onClick={test} disabled={busy || !message || (type === "Slack" && !channels.length)}>
-          Send test
+          Test this step
         </Button>
       </div>
       {current !== saved && <p className="text-xs text-foreground">Not saved yet. Runs use the saved message.</p>}

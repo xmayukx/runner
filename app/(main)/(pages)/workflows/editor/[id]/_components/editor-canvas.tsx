@@ -6,7 +6,6 @@ import {
   applyEdgeChanges,
   Background,
   Connection,
-  Controls,
   BackgroundVariant,
   Edge,
   EdgeChange,
@@ -19,23 +18,40 @@ import "@xyflow/react/dist/style.css";
 import { EditorCanvasCardType, EditorNodeType } from "@/lib/types";
 import { useEditor } from "@/providers/editor-provider";
 import EditorCanvasCardSingle from "./editor-canvas-card-single";
-import { isActive, useActivity } from "@/components/activity/use-activity";
-import { Switch } from "@/components/ui/switch";
+import { useActivity } from "@/components/activity/use-activity";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, PanelRight, Play } from "lucide-react";
+import { ArrowLeft, Maximize, Minus, Play, Plus } from "lucide-react";
+import ActivityFeed from "@/components/activity/activity-feed";
+import { placeStep } from "@/lib/add-step";
 import ConfirmDialog from "@/components/global/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { onTestRun } from "../_actions/block-settings";
 import Link from "next/link";
-import { NodeStatus } from "./activity-context";
+import { BlockInfo, type LastResult } from "./activity-context";
+import RunHealth from "./run-health";
 import { useToast } from "@/hooks/use-toast";
 import { usePathname } from "next/navigation";
 import { v4 } from "uuid";
 import { EditorCanvasDefaultCardTypes } from "@/lib/constants";
-import EditorCanvasSidebar from "./editor-canvas-sidebar";
+import StepPanel from "./step-panel";
 import { onGetNodesEdges } from "../../../_actions/workflow-connections";
+import { readTemplate } from "@/lib/engine/execute-text";
 import { onCreateNodeEdges, onFlowPublish } from "../_actions/workflow-connections";
 type Props = {};
+
+const makeNode = (type: EditorCanvasCardType["type"], position: { x: number; y: number }): EditorNodeType => ({
+  id: v4(),
+  type,
+  position,
+  data: {
+    title: type,
+    description: EditorCanvasDefaultCardTypes[type].description,
+    completed: false,
+    current: false,
+    metadata: {},
+    type,
+  },
+});
 
 const initialNodes: EditorNodeType[] = [];
 
@@ -120,26 +136,31 @@ const EditorCanvas = (props: Props) => {
         y: event.clientY,
       });
 
-      const newNode = {
-        id: v4(),
-        type,
-        position,
-        data: {
-          title: type,
-          description: EditorCanvasDefaultCardTypes[type].description,
-          completed: false,
-          current: false,
-          metadata: {},
-          type: type,
-        },
-      };
       //@ts-ignore
-      setNodes((nds) => nds.concat(newNode));
+      setNodes((nds) => nds.concat(makeNode(type, position)));
     },
     [reactFlowInstance, state],
   );
 
+  const onAdd = (type: EditorCanvasCardType["type"]) => {
+    const { parentId, position } = placeStep(nodes, edges, state.editor.selectedNode.id);
+    const node = makeNode(type, position);
+    setNodes((all) => all.concat(node));
+    if (parentId) setEdges((all) => all.concat({ id: v4(), source: parentId, target: node.id }));
+    setAdding(false);
+    dispatch({ type: "SELECT_ELEMENT", payload: { element: node } });
+    // after the new block has been measured
+    setTimeout(() => reactFlowInstance?.fitView({ maxZoom: 1, duration: 200 }), 60);
+  };
+
+  const onRemove = (nodeId: string) => {
+    setNodes((all) => all.filter((n) => n.id !== nodeId));
+    setEdges((all) => all.filter((e) => e.source !== nodeId && e.target !== nodeId));
+    handleClickCanvas();
+  };
+
   const handleClickCanvas = () => {
+    setAdding(false);
     dispatch({
       type: "SELECT_ELEMENT",
       payload: {
@@ -188,11 +209,13 @@ const EditorCanvas = (props: Props) => {
   const [published, setPublished] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
-  const [panel, setPanel] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [view, setView] = useState<"editor" | "runs">("editor");
+  const [messages, setMessages] = useState<Record<string, string>>({});
   const [loadFailed, setLoadFailed] = useState(false);
   // nothing is saved until the workflow has loaded, or a blank canvas would overwrite it
   const savedRef = useRef<string | null>(null);
-  const { data: activity, error: activityError } = useActivity();
+  const { data: activity, error: activityError } = useActivity(id);
 
   const snapshot = useMemo(
     () =>
@@ -258,7 +281,6 @@ const EditorCanvas = (props: Props) => {
     try {
       if (!(await save())) throw new Error("Not saved");
       const result = await onTestRun(id);
-      if (result.ok) setPanel(true);
       toast({ title: result.ok ? "Test run started" : "Test not started", description: result.message });
     } catch {
       toast({ title: "Something went wrong", description: "Please try again." });
@@ -267,7 +289,6 @@ const EditorCanvas = (props: Props) => {
   };
 
   useEffect(() => {
-    setPanel(window.innerWidth >= 1000);
     onGetNodesEdges(id)
       .then((flow) => {
         if (!flow) throw new Error("Not found");
@@ -279,6 +300,11 @@ const EditorCanvas = (props: Props) => {
         ]);
         setName(flow.name);
         setPublished(!!flow.publish);
+        setMessages({
+          Discord: flow.discordTemplate ?? "",
+          Slack: flow.slackTemplate ?? "",
+          Notion: flow.notionTemplate ? readTemplate(flow.notionTemplate) : "",
+        });
         setNodes(loadedNodes);
         setEdges(loadedEdges);
       })
@@ -286,40 +312,69 @@ const EditorCanvas = (props: Props) => {
       .finally(() => setIsWorkFlowLoading(false));
   }, [id]);
 
-  const run = activity?.runs.find((r) => r.workflowId === id);
-  const showRun = !!run && (isActive(run.status) || Date.now() - new Date(run.createdAt).getTime() < 15_000);
-  const nodeStatus = useMemo(() => {
-    const status: Record<string, string> = {};
-    if (showRun) for (const step of run!.steps) status[step.nodeId] = step.status;
-    return status;
-  }, [run, showRun]);
-  const shownEdges = edges.map((edge) => ({ ...edge, animated: nodeStatus[edge.target] === "sending" }));
+  const runs = activity?.runs ?? [];
+  const latest = runs[0];
+  const results = useMemo(() => {
+    const byNode: Record<string, LastResult> = {};
+    for (const step of latest?.steps ?? []) byNode[step.nodeId] = step;
+    return byNode;
+  }, [latest]);
+  const info = useMemo(() => ({ results, messages }), [results, messages]);
+  const shownEdges = edges.map((edge) => ({ ...edge, animated: results[edge.target]?.status === "sending" }));
+  const selected = nodes.find((n) => n.id === state.editor.selectedNode.id);
+  const unavailable = isWorkFlowLoading || loadFailed;
+
+  // the sheet covers part of a phone's canvas, so bring the block being edited into view
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (!selectedId || window.innerWidth >= 768) return;
+    // after the canvas has resized and a new block has been measured
+    const timer = setTimeout(() => reactFlowInstance?.fitView({ nodes: [{ id: selectedId }], maxZoom: 1, duration: 200 }), 120);
+    return () => clearTimeout(timer);
+  }, [selectedId, reactFlowInstance]);
 
   return (
-    <NodeStatus.Provider value={nodeStatus}>
+    <BlockInfo.Provider value={info}>
       <div className="flex h-full min-h-0 flex-col">
-        <header className="flex h-16 shrink-0 items-center gap-3 border-b bg-side px-3">
+        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-side px-3 py-2.5 md:flex-nowrap md:gap-3">
           <Link
             href="/workflows"
             aria-label="Back to workflows"
-            className="grid size-9 place-items-center rounded-lg border text-muted-foreground hover:text-foreground"
+            className="grid size-9 shrink-0 place-items-center rounded-lg border text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-semibold">{name}</h1>
+            <h1 className="flex items-center gap-2 text-sm font-semibold">
+              <span className="hidden font-normal text-muted-foreground lg:inline">Workflows /</span>
+              <span className="truncate">{name}</span>
+              {published && (
+                <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-success/60 px-2 text-xs text-success">
+                  <span className="size-1.5 rounded-full bg-success" />
+                  Live
+                </span>
+              )}
+            </h1>
             <p role="status" className={cn("text-xs text-muted-foreground", saveState === "error" && "text-destructive")}>
               {saveState === "saving" ? "Saving" : saveState === "error" ? "Not saved. Edit again to retry." : "Saved automatically"}
             </p>
           </div>
-          <Button
-            variant="outline"
-            className="h-9 gap-2"
-            onClick={() => setConfirmTest(true)}
-            disabled={testing || isWorkFlowLoading || loadFailed}
-          >
+          <div role="tablist" className="order-last grid w-full grid-cols-2 gap-1 rounded-lg border p-1 text-sm md:order-none md:w-48">
+            {(["editor", "runs"] as const).map((v) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => setView(v)}
+                className={cn("h-7 rounded-md capitalize text-muted-foreground", view === v && "bg-accent font-medium text-foreground")}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <Button variant="outline" className="h-9 gap-2 px-3" onClick={() => setConfirmTest(true)} disabled={testing || unavailable} aria-label="Test run">
             <Play className="size-4" />
-            {testing ? "Starting" : "Test run"}
+            <span className="hidden sm:inline">{testing ? "Starting" : "Test run"}</span>
           </Button>
           <ConfirmDialog
             open={confirmTest}
@@ -329,73 +384,98 @@ const EditorCanvas = (props: Props) => {
             action="Send test run"
             onConfirm={testRun}
           />
-          <label className="flex h-9 items-center gap-2.5 rounded-lg border px-3 text-sm">
-            {publishing ? "Working" : published ? "On" : "Off"}
-            <Switch
-              checked={published}
-              disabled={publishing || isWorkFlowLoading || loadFailed}
-              onCheckedChange={onToggle}
-            />
-          </label>
-          <button
-            onClick={() => setPanel((open) => !open)}
-            aria-label={panel ? "Hide panel" : "Show panel"}
-            aria-pressed={panel}
-            className="grid size-9 place-items-center rounded-lg border text-muted-foreground hover:text-foreground"
-          >
-            <PanelRight className="size-4" />
-          </button>
+          <Button variant="outline" className="h-9 px-3" disabled={publishing || unavailable} onClick={() => onToggle(!published)}>
+            {publishing ? "Working" : published ? "Turn off" : "Turn on"}
+          </Button>
         </header>
-        <div className="flex min-h-0 flex-1">
-          <div className="relative min-w-0 flex-1">
-            {isWorkFlowLoading ? (
-              <p className="grid h-full place-items-center text-sm text-muted-foreground">Loading workflow</p>
-            ) : loadFailed ? (
-              <p role="alert" className="grid h-full place-items-center text-sm text-destructive">
-                Could not load this workflow. Reload the page.
-              </p>
-            ) : (
-              <ReactFlow
-                colorMode="dark"
-                onDrop={onDrop}
-                onDragOver={onDragOver}
-                nodes={state.editor.elements}
-                onNodesChange={onNodesChange}
-                edges={shownEdges}
-                onEdgesChange={onEdgesChange}
-                onConnect={onConnect}
-                onInit={setReactFlowInstance}
-                fitView
-                fitViewOptions={{ maxZoom: 1 }}
-                onEdgeDoubleClick={onEdgeDoubleClick}
-                onPaneClick={handleClickCanvas}
-                nodeTypes={nodeTypes}
-                style={{ "--xy-background-color": "hsl(var(--background))" } as React.CSSProperties}
-              >
-                <Controls position="bottom-right" />
-                <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
-              </ReactFlow>
+
+        {view === "runs" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="mx-auto max-w-2xl">
+              <ActivityFeed data={activity} error={activityError} />
+            </div>
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+            <div className="relative min-h-0 min-w-0 flex-1">
+              {isWorkFlowLoading ? (
+                <p className="grid h-full place-items-center text-sm text-muted-foreground">Loading workflow</p>
+              ) : loadFailed ? (
+                <p role="alert" className="grid h-full place-items-center text-sm text-destructive">
+                  Could not load this workflow. Reload the page.
+                </p>
+              ) : (
+                <>
+                  <ReactFlow
+                    colorMode="dark"
+                    onDrop={onDrop}
+                    onDragOver={onDragOver}
+                    nodes={state.editor.elements}
+                    onNodesChange={onNodesChange}
+                    edges={shownEdges}
+                    onEdgesChange={onEdgesChange}
+                    onConnect={onConnect}
+                    onInit={setReactFlowInstance}
+                    fitView
+                    fitViewOptions={{ maxZoom: 1 }}
+                    onEdgeDoubleClick={onEdgeDoubleClick}
+                    onPaneClick={handleClickCanvas}
+                    nodeTypes={nodeTypes}
+                    style={{ "--xy-background-color": "hsl(var(--background))" } as React.CSSProperties}
+                  >
+                    <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
+                  </ReactFlow>
+                  <RunHealth runs={runs} />
+                  <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 whitespace-nowrap rounded-xl border bg-side p-1.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => {
+                        handleClickCanvas();
+                        setAdding(true);
+                      }}
+                    >
+                      <Plus className="size-4" />
+                      Add step
+                    </Button>
+                    <Button variant="ghost" size="sm" aria-label="Zoom out" onClick={() => reactFlowInstance?.zoomOut()}>
+                      <Minus className="size-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" aria-label="Zoom in" onClick={() => reactFlowInstance?.zoomIn()}>
+                      <Plus className="size-4" />
+                    </Button>
+                    <Button variant="ghost" size="sm" aria-label="Fit to screen" onClick={() => reactFlowInstance?.fitView({ maxZoom: 1 })}>
+                      <Maximize className="size-4" />
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+            {!unavailable && (
+              <StepPanel
+                workflowId={id}
+                nodes={nodes}
+                selected={selected}
+                adding={adding || !nodes.length}
+                runs={runs}
+                onAdd={onAdd}
+                onClose={handleClickCanvas}
+                onRemove={onRemove}
+                onMessageSaved={(type, message) => setMessages((all) => ({ ...all, [type]: message }))}
+                onSettingChange={(nodeId, patch) =>
+                  setNodes((all) =>
+                    all.map((n) =>
+                      n.id === nodeId ? { ...n, data: { ...n.data, metadata: { ...n.data.metadata, ...patch } } } : n,
+                    ),
+                  )
+                }
+              />
             )}
           </div>
-          <div className={cn("w-[360px] shrink-0 border-l bg-side", !panel && "hidden")}>
-            <EditorCanvasSidebar
-              workflowId={id}
-              nodes={nodes}
-              activity={activity}
-              activityError={activityError}
-              onCloseSettings={handleClickCanvas}
-              onSettingChange={(nodeId, patch) =>
-                setNodes((all) =>
-                  all.map((n) =>
-                    n.id === nodeId ? { ...n, data: { ...n.data, metadata: { ...n.data.metadata, ...patch } } } : n,
-                  ),
-                )
-              }
-            />
-          </div>
-        </div>
+        )}
       </div>
-    </NodeStatus.Provider>
+    </BlockInfo.Provider>
   );
 };
 

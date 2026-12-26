@@ -29,3 +29,15 @@ export function blockSummary(type: string, metadata: (Settings & { folder?: { na
   if (type === "Custom Webhook") return set.url ? "Send file details to your address" : "Click to add an address";
   return null;
 }
+
+export const duration = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+
+export const RESULT_LABELS: Record<string, string> = {
+  waiting: "Waiting",
+  sleeping: "Waiting",
+  sending: "Running",
+  succeeded: "Done",
+  failed: "Failed",
+  skipped: "Skipped",
+  held: "Held",
+};

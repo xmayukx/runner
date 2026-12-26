@@ -1,3 +1,4 @@
+import { placeStep } from "@/lib/add-step";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { queueRunsForChanges, type ChangePage } from "@/lib/engine/changes";
@@ -541,5 +542,22 @@ describe("templates", () => {
     const flow = await db.workflows.findUniqueOrThrow({ where: { id: id! } });
     expect([flow.userId, flow.publish, flow.discordTemplate?.startsWith("New file")]).toEqual(["u1", false, true]);
     expect(await createFromTemplate("u1", "nope", 0)).toBeNull();
+  });
+});
+
+describe("adding a step by tapping", () => {
+  const node = (id: string, type: string, y: number) => ({ id, type, position: { x: 0, y } });
+  const nodes = [node("a", "Google Drive", 0), node("b", "Condition", 160), node("c", "Slack", 320)];
+  const edges = [{ source: "a", target: "b" }, { source: "b", target: "c" }];
+
+  it("goes under the lowest free block", () => {
+    expect(placeStep(nodes, edges)).toEqual({ parentId: "c", position: { x: 0, y: 480 } });
+    expect(placeStep(nodes, edges, "a").parentId).toBe("c");
+  });
+  it("branches beside what a condition already has", () => {
+    expect(placeStep(nodes, edges, "b")).toEqual({ parentId: "b", position: { x: 320, y: 320 } });
+  });
+  it("starts an empty canvas", () => {
+    expect(placeStep([], [])).toEqual({ parentId: undefined, position: { x: 0, y: 0 } });
   });
 });
