@@ -31,7 +31,7 @@ export async function queueRunsForChanges(
   const user = await db.user.findUnique({ where: { clerkId: userId } });
   if (!user?.drivePageToken || !user.driveWatchStarted) return [];
 
-  const files = new Map<string, { name: string; url: string | null }>();
+  const files = new Map<string, { name: string; url: string | null; mimeType: string | null }>();
   let token = user.drivePageToken;
   let next = token;
   for (;;) {
@@ -40,7 +40,7 @@ export async function queueRunsForChanges(
       if (!fileId || removed || !file || file.trashed || file.mimeType === FOLDER) continue;
       // edits to older files don't count
       if (!file.createdTime || new Date(file.createdTime) < user.driveWatchStarted) continue;
-      files.set(fileId, { name: file.name ?? "Untitled", url: file.webViewLink ?? null });
+      files.set(fileId, { name: file.name ?? "Untitled", url: file.webViewLink ?? null, mimeType: file.mimeType ?? null });
     }
     if (page.nextPageToken) token = page.nextPageToken;
     else {
@@ -65,6 +65,7 @@ export async function queueRunsForChanges(
           triggerKey: fileId,
           fileName: f.name,
           fileUrl: f.url,
+          mimeType: f.mimeType,
         })),
       ),
       skipDuplicates: true,

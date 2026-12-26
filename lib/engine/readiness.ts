@@ -1,5 +1,6 @@
 import { actionFor, senders } from "./execute";
 import { planSteps } from "./graph";
+import { describeRule } from "./rules";
 
 type Flow = Parameters<typeof actionFor>[2] & { nodes: string | null; edges: string | null };
 
@@ -9,6 +10,11 @@ export async function readiness(userId: string, flow: Flow) {
   const missing: string[] = [];
   let ready = 0;
   for (const step of steps) {
+    // a condition sends nothing, so it never counts towards being ready
+    if (step.type === "Condition") {
+      if (!describeRule(step.rule)) missing.push("Condition: No rule set");
+      continue;
+    }
     const action = await actionFor(step.type, userId, flow, senders);
     if (typeof action === "string") missing.push(`${step.type}: ${action}`);
     else ready++;

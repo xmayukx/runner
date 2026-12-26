@@ -142,6 +142,8 @@ model Workflows {
   flowPath          String?
   cronPath          String?
   publish           Boolean? @default(false)
+  // where to report a failed run: "Discord" | "Slack" | null
+  alertApp          String?
   description       String
   User              User     @relation(fields: [userId], references: [clerkId])
   userId            String
@@ -157,6 +159,7 @@ model Run {
   triggerKey String
   fileName   String
   fileUrl    String?
+  mimeType   String?
   status     String    @default("queued") // queued | running | retrying | succeeded | failed
   createdAt  DateTime  @default(now())
   finishedAt DateTime?

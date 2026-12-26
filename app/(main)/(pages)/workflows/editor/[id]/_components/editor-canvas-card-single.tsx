@@ -1,4 +1,5 @@
 "use client";
+import { describeRule } from "@/lib/engine/rules";
 import { EditorCanvasCardType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/providers/editor-provider";
@@ -39,7 +40,11 @@ function EditorCanvasCardSingle({ data }: { data: EditorCanvasCardType }) {
         <span className="min-w-0">
           <span className="block text-sm font-semibold">{data.title}</span>
           <span className="block text-xs text-muted-foreground">
-            {data.type === "Google Drive" ? "When a new file is added" : data.description}
+            {data.type === "Google Drive"
+              ? "When a new file is added"
+              : data.type === "Condition"
+                ? (describeRule(data.metadata?.rule) ?? "Click to set a rule")
+                : data.description}
           </span>
         </span>
       </div>

@@ -13,7 +13,7 @@ export default async function DashboardPage() {
   const [runs, published] = await Promise.all([
     db.run.findMany({
       where: { userId, createdAt: { gte: new Date(today - 6 * DAY) }, NOT: { triggerKey: { startsWith: "test-" } } },
-      select: { createdAt: true, status: true, triggerKey: true, steps: { select: { status: true } } },
+      select: { createdAt: true, status: true, triggerKey: true, steps: { where: { NOT: { type: "Condition" } }, select: { status: true } } },
     }),
     db.workflows.count({ where: { userId, publish: true } }),
   ]);
