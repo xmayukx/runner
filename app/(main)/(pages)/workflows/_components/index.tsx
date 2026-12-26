@@ -4,7 +4,7 @@ import Link from "next/link";
 import React from "react";
 import { onGetWorkflows } from "../_actions/workflow-connections";
 import { MoreCredits } from "./more-credits";
-import Workflow from "./workflow";
+import WorkflowList from "./workflow-list";
 
 export default async function Workflows() {
   const workflows = await onGetWorkflows();
@@ -12,11 +12,15 @@ export default async function Workflows() {
     <>
       <MoreCredits />
       {workflows.length ? (
-        <ul className="divide-y rounded-xl border bg-card">
-          {workflows.map(({ id, name, description, publish, nodes, edges }) => (
-            <Workflow key={id} id={id} name={name} description={description} publish={publish} types={routeTypes(nodes, edges)} />
-          ))}
-        </ul>
+        <WorkflowList
+          items={workflows.map(({ id, name, description, publish, nodes, edges }) => ({
+            id,
+            name,
+            description,
+            publish,
+            types: routeTypes(nodes, edges),
+          }))}
+        />
       ) : (
         <Empty>
           No workflows yet.{" "}

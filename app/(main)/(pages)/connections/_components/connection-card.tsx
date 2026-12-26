@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ConnectionType } from "@/lib/types";
 import Image from "next/image";
+import Link from "next/link";
 import React from "react";
 import DisconnectButton from "./disconnect-button";
 
@@ -13,6 +14,9 @@ type Props = {
   connected: {} & any;
   /** Offer to disconnect. */
   manage?: boolean;
+  /** The linked server or workspace. */
+  account?: string;
+  usedBy: { id: string; name: string }[];
 };
 
 export const ConnectionCard = ({
@@ -23,6 +27,8 @@ export const ConnectionCard = ({
   callback,
   connected,
   manage,
+  account,
+  usedBy,
 }: Props) => {
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-4">
@@ -36,7 +42,22 @@ export const ConnectionCard = ({
           </span>
         )}
       </div>
-      <p className="flex-1 text-sm text-muted-foreground">{description}</p>
+      <div className="flex-1 text-sm text-muted-foreground">
+        <p>{account ? `Linked to ${account}` : description}</p>
+        {usedBy.length > 0 && (
+          <p className="pt-1">
+            Used by{" "}
+            {usedBy.map((w, i) => (
+              <React.Fragment key={w.id}>
+                {i > 0 && ", "}
+                <Link href={`/workflows/editor/${w.id}`} className="text-foreground underline">
+                  {w.name}
+                </Link>
+              </React.Fragment>
+            ))}
+          </p>
+        )}
+      </div>
       {!connected[type] && title !== "Google Drive" && (
         <Button asChild variant="outline" className="self-start">
           <a href={`/api/auth/connect/${title.toLowerCase()}`}>Connect</a>

@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { db } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 
@@ -21,5 +23,6 @@ export async function setAlertApp(workflowId: string, app: string) {
     where: { id: workflowId, userId },
     data: { alertApp: app || null },
   });
+  revalidatePath("/", "layout");
   return count === 1;
 }

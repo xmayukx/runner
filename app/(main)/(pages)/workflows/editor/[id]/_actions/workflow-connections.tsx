@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { db } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { ensureListening } from "@/lib/listening";
@@ -16,6 +18,7 @@ export const onCreateNodeEdges = async (
     where: { id: flowId, userId },
     data: { nodes, edges, flowPath },
   });
+  revalidatePath("/", "layout");
   if (count) return { message: "Flow saved" };
 };
 
@@ -26,6 +29,7 @@ export const onFlowPublish = async (workflowId: string, state: boolean) => {
 
   if (!state) {
     await db.workflows.update({ where: { id: flow.id }, data: { publish: false } });
+    revalidatePath("/", "layout");
     return { ok: true, message: "New files are ignored" };
   }
 
@@ -38,6 +42,7 @@ export const onFlowPublish = async (workflowId: string, state: boolean) => {
     return { ok: false, message: "Could not listen to your Drive. Sign out, sign in with Google and try again." };
   }
   await db.workflows.update({ where: { id: flow.id }, data: { publish: true } });
+  revalidatePath("/", "layout");
   return {
     ok: true,
     message: missing.length ? `Listening. Still to set up: ${missing.join(". ")}` : "Listening to your Drive",

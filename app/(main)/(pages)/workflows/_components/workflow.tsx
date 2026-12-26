@@ -22,14 +22,16 @@ export default function Workflow({ name, id, description, publish, types }: Prop
 
   const onPublishFlow = async (next: boolean) => {
     setBusy(true);
+    setOn(next); // show it at once; put back if the server says no
     try {
       const result = await onFlowPublish(id, next);
-      if (result.ok) setOn(next);
+      if (!result.ok) setOn(!next);
       toast({
         title: result.ok ? (next ? "Workflow on" : "Workflow off") : "Not turned on",
         description: result.message,
       });
     } catch {
+      setOn(!next);
       toast({ title: "Something went wrong", description: "Please try again." });
     }
     setBusy(false);

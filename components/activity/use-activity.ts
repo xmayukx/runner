@@ -15,11 +15,19 @@ export type ActivityRun = {
 };
 export type Activity = { published: number; listening: boolean; runs: ActivityRun[] };
 
+export const RUN_LIMIT = 50;
+
+// the last answer, so coming back to a page shows it straight away
+const cache = new Map<string, Activity>();
+
+/** Forget it on leaving the app, so another sign-in never sees it. */
+export const clearActivityCache = () => cache.clear();
+
 export const isActive = (status: string) => ["queued", "running", "retrying"].includes(status);
 
 /** Polls while the tab is visible: quickly while something is running. */
 export function useActivity(workflowId?: string) {
-  const [data, setData] = useState<Activity | null>(null);
+  const [data, setData] = useState<Activity | null>(() => cache.get(workflowId ?? "") ?? null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -37,6 +45,7 @@ export function useActivity(workflowId?: string) {
           if (!res.ok) throw new Error(String(res.status));
           const next: Activity = await res.json();
           if (stopped) return;
+          cache.set(workflowId ?? "", next);
           setData(next);
           setError(false);
           if (next.runs.some((r) => isActive(r.status))) delay = 1500;

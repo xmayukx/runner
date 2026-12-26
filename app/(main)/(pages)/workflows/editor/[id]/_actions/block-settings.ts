@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { returnCredit, takeCredit } from "@/lib/engine/credits";
@@ -50,6 +52,7 @@ export async function onTestRun(workflowId: string) {
     await db.run.delete({ where: { id: run.id } });
     return { ok: false, message: "Could not start the test run. Try again." };
   }
+  revalidatePath("/", "layout");
   return { ok: true, message: "Watch the blocks, or open Runs" };
 }
 
@@ -59,6 +62,7 @@ export async function onTestWebhook(url: string) {
   if (!url.startsWith("https://")) return { ok: false, message: "The address must start with https://" };
   if (!(await takeCredit(userId))) return { ok: false, message: "No credits left" };
   try {
+    revalidatePath("/", "layout");
     await postWebhook(url, {
       file_name: SAMPLE_FILE.fileName,
       file_link: SAMPLE_FILE.fileUrl,
