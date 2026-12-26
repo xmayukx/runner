@@ -2,6 +2,7 @@
 // endpoint, and these accept arbitrary URLs and tokens.
 import { Client } from "@notionhq/client";
 import axios from "axios";
+import { safePost } from "./safe-post";
 
 export async function sendDiscord(webhookUrl: string, content: string) {
   await axios.post(webhookUrl, { content });
@@ -25,6 +26,8 @@ export async function sendSlack(token: string, channels: string[], content: stri
     }),
   );
 }
+
+export const postWebhook = safePost;
 
 export async function createNotionPage(databaseId: string, token: string, content: string) {
   const notion = new Client({ auth: token });

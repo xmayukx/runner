@@ -16,9 +16,19 @@ export async function renameWorkflow(userId: string, id: string, name: string, d
 export async function duplicateWorkflow(userId: string, id: string) {
   const flow = await db.workflows.findFirst({ where: { id, userId } });
   if (!flow) return false;
-  const { id: _, publish: __, name, ...rest } = flow;
-  await db.workflows.create({ data: { ...rest, name: `${name} (copy)`.slice(0, 80), publish: false } });
+  const { id: _, publish: __, name, nodes, ...rest } = flow;
+  await db.workflows.create({ data: { ...rest, nodes: nodes && withoutHookKey(nodes), name: `${name} (copy)`.slice(0, 80), publish: false } });
   return true;
+}
+
+function withoutHookKey(nodes: string) {
+  try {
+    const list = JSON.parse(nodes);
+    for (const node of list) delete node.data?.metadata?.hookKey;
+    return JSON.stringify(list);
+  } catch {
+    return nodes;
+  }
 }
 
 /** Also removes its run history. */

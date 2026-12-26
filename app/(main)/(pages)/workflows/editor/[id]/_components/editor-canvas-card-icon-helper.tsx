@@ -2,6 +2,7 @@ import React from "react";
 import {
   Calendar,
   CircuitBoard,
+  CalendarClock,
   Database,
   GitBranch,
   HardDrive,
@@ -42,6 +43,8 @@ const EditorCanvasIconHelper = ({ type }: Props) => {
       return <MousePointerClickIcon className="flex-shrink-0" size={30} />;
     case "Action":
       return <Zap className="flex-shrink-0" size={30} />;
+    case "Daily Digest":
+      return <CalendarClock className="flex-shrink-0" size={30} />;
     case "Wait":
       return <Timer className="flex-shrink-0" size={30} />;
     default:

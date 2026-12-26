@@ -11,6 +11,8 @@ import AlertSetting from "./alert-setting";
 import BlockSettings from "./block-settings";
 import ConditionSettings from "./condition-settings";
 import DriveSettings from "./drive-settings";
+import HookLink from "./hook-link";
+import { DigestSettings, WaitSettings, WebhookSettings } from "./step-settings";
 import EditorCanvasIconHelper from "./editor-canvas-card-icon-helper";
 
 type Props = {
@@ -23,7 +25,7 @@ type Props = {
 };
 
 // only the blocks the run engine can carry out
-const WORKING = ["Google Drive", "Condition", "Discord", "Slack", "Notion"] as const;
+const WORKING = ["Google Drive", "Condition", "Wait", "Daily Digest", "Discord", "Slack", "Notion", "Custom Webhook"] as const;
 
 export default function EditorCanvasSidebar({ workflowId, nodes, activity, activityError, onCloseSettings, onSettingChange }: Props) {
   const { state } = useEditor();
@@ -94,16 +96,29 @@ export default function EditorCanvasSidebar({ workflowId, nodes, activity, activ
             </button>
           </div>
           {selected.data.title === "Google Drive" ? (
-            <DriveSettings
-              key={selected.id}
-              folder={settings?.folder}
-              onChange={(folder) => onSettingChange(selected.id, { folder })}
-            />
+            <>
+              <DriveSettings
+                key={selected.id}
+                folder={settings?.folder}
+                onChange={(folder) => onSettingChange(selected.id, { folder })}
+              />
+              <HookLink
+                workflowId={workflowId}
+                hookKey={settings?.hookKey}
+                onChange={(hookKey) => onSettingChange(selected.id, { hookKey })}
+              />
+            </>
           ) : selected.data.title === "Condition" ? (
             <ConditionSettings
               rule={settings?.rule}
               onChange={(rule) => onSettingChange(selected.id, { rule })}
             />
+          ) : selected.data.title === "Wait" ? (
+            <WaitSettings minutes={settings?.minutes} onChange={(patch) => onSettingChange(selected.id, patch)} />
+          ) : selected.data.title === "Daily Digest" ? (
+            <DigestSettings at={settings?.at} onChange={(patch) => onSettingChange(selected.id, patch)} />
+          ) : selected.data.title === "Custom Webhook" ? (
+            <WebhookSettings url={settings?.url} onChange={(patch) => onSettingChange(selected.id, patch)} />
           ) : ["Discord", "Slack", "Notion"].includes(selected.data.title) ? (
             <BlockSettings
               key={selected.data.title}

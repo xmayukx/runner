@@ -15,7 +15,15 @@ export async function readiness(userId: string, flow: Flow) {
       if (!describeRule(step.rule)) missing.push("Condition: No rule set");
       continue;
     }
-    const action = await actionFor(step.type, userId, flow, senders);
+    if (step.type === "Wait") {
+      if (!step.minutes) missing.push("Wait: No delay set");
+      continue;
+    }
+    if (step.type === "Daily Digest") {
+      if (step.at === undefined) missing.push("Daily Digest: No time set");
+      continue;
+    }
+    const action = await actionFor(step.type, userId, flow, senders, undefined, step);
     if (typeof action === "string") missing.push(`${step.type}: ${action}`);
     else ready++;
   }

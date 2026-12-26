@@ -178,6 +178,7 @@ const EditorCanvas = (props: Props) => {
       "Custom Webhook": EditorCanvasCardSingle,
       "Google Calendar": EditorCanvasCardSingle,
       Wait: EditorCanvasCardSingle,
+      "Daily Digest": EditorCanvasCardSingle,
     }),
     [],
   );
