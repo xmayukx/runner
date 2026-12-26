@@ -123,7 +123,7 @@ function FileCard({ runs }: { runs: ActivityRun[] }) {
           ))}
         </div>
       )}
-      {runs[0].fileUrl && expanded && (
+      {runs[0].fileUrl && !runs[0].triggerKey.startsWith("test-") && expanded && (
         <a
           href={runs[0].fileUrl}
           target="_blank"

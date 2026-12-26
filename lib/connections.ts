@@ -47,3 +47,15 @@ export async function saveSlack(
   });
   await link(userId, "Slack", { slackId: slack.id });
 }
+
+/** Forgets the stored credentials. Access granted inside the app is managed there. */
+export async function disconnect(userId: string, type: Kind) {
+  await db.$transaction([
+    db.connections.deleteMany({ where: { userId, type } }),
+    type === "Discord"
+      ? db.discordWebhook.deleteMany({ where: { userId } })
+      : type === "Slack"
+        ? db.slack.deleteMany({ where: { userId } })
+        : db.notion.deleteMany({ where: { userId } }),
+  ]);
+}

@@ -4,6 +4,9 @@ import { queueRunsForChanges, type ChangePage } from "@/lib/engine/changes";
 import { takeCredit } from "@/lib/engine/credits";
 import { abandonRun, executeRun, type Senders } from "@/lib/engine/execute";
 import { planSteps } from "@/lib/engine/graph";
+import { fillTemplate } from "@/lib/engine/template";
+import { disconnect, saveDiscord } from "@/lib/connections";
+import { deleteWorkflow, duplicateWorkflow, renameWorkflow } from "@/lib/workflows";
 
 const node = (id: string, type: string) => ({ id, type });
 const edge = (source: string, target: string) => ({ source, target });
@@ -69,6 +72,7 @@ beforeEach(async () => {
   failing = new Set();
   await db.run.deleteMany();
   await db.workflows.deleteMany();
+  await db.connections.deleteMany();
   await db.discordWebhook.deleteMany();
   await db.slack.deleteMany();
   await db.user.deleteMany();
@@ -233,5 +237,64 @@ describe("live activity", () => {
     await makeUser("u1");
     await makeFlow("u1", graph([], []));
     expect(await queueRunsForChanges("u1", drive(file("f1")))).toEqual([]);
+  });
+});
+
+describe("message variables", () => {
+  const info = { fileName: "Q4 plan.pdf", fileUrl: "https://x.test/1", createdAt: new Date("2026-03-04T10:00:00Z") };
+
+  it("fills the file name, link and date", () => {
+    expect(fillTemplate("{file_name} {file_link} {date} {other}", info, "Notion")).toBe(
+      "Q4 plan.pdf https://x.test/1 2026-03-04 {other}",
+    );
+  });
+
+  it("stops a file name from pinging a channel or expanding again", () => {
+    expect(fillTemplate("{file_name}", { ...info, fileName: "<!channel> {file_link}" }, "Slack")).toBe(
+      "&lt;!channel&gt; {file_link}",
+    );
+    expect(fillTemplate("{file_name}", { ...info, fileName: "@everyone" }, "Discord")).toBe("@\u200beveryone");
+  });
+
+  it("sends the real file name", async () => {
+    await makeUser("u1");
+    const flow = await makeFlow("u1");
+    await db.workflows.update({ where: { id: flow.id }, data: { discordTemplate: "New: {file_name}" } });
+    const runId = await queueOne("u1");
+    const got: string[] = [];
+    await executeRun(runId, true, { ...senders, sendDiscord: async (_: string, c: string) => void got.push(c) } as Senders);
+    expect(got).toEqual(["New: f1.pdf"]);
+  });
+});
+
+describe("managing workflows", () => {
+  it("renames, copies as off, and deletes only for the owner", async () => {
+    await makeUser("u1");
+    await makeUser("u2");
+    const flow = await makeFlow("u1");
+    expect(await renameWorkflow("u2", flow.id, "x", "")).toBe(false);
+    expect(await duplicateWorkflow("u2", flow.id)).toBe(false);
+    expect(await deleteWorkflow("u2", flow.id)).toBe(false);
+
+    expect(await renameWorkflow("u1", flow.id, "  Alerts ", "d")).toBe(true);
+    await duplicateWorkflow("u1", flow.id);
+    const copy = await db.workflows.findFirstOrThrow({ where: { name: "Alerts (copy)" } });
+    expect([copy.publish, copy.discordTemplate, copy.nodes]).toEqual([false, "hi", flow.nodes]);
+
+    await queueOne("u1");
+    expect(await deleteWorkflow("u1", flow.id)).toBe(true);
+    expect(await db.run.count({ where: { workflowId: flow.id } })).toBe(0);
+  });
+
+  it("disconnects one app for one user", async () => {
+    const hook = (n: string) => ({ webhookId: n, url: `https://x.test/${n}`, name: n, guildName: "g", guildId: "g", channelId: n });
+    await makeUser("u1");
+    await makeUser("u2");
+    await saveDiscord("u1", hook("a"));
+    await disconnect("u1", "Discord");
+    expect(await db.discordWebhook.count({ where: { userId: "u1" } })).toBe(0);
+    expect(await db.connections.count({ where: { userId: "u1" } })).toBe(0);
+    expect(await db.slack.count({ where: { userId: "u1" } })).toBe(1);
+    expect(await db.discordWebhook.count({ where: { userId: "u2" } })).toBe(1);
   });
 });

@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import Image from "next/image";
 import Link from "next/link";
 import React, { useState } from "react";
+import WorkflowMenu from "./workflow-menu";
 import { onFlowPublish } from "../editor/[id]/_actions/workflow-connections";
 import { toast } from "@/hooks/use-toast";
 
@@ -72,7 +73,9 @@ export default function Workflow({ name, id, description, publish }: Props) {
           </div>
         </Link>
       </CardHeader>
-      <div className=" flex flex-col item-center gap-2 p-4">
+      <div className="flex items-center gap-4 p-4">
+        <WorkflowMenu id={id} name={name} description={description} />
+        <div className="flex flex-col items-center gap-2">
         <Label htmlFor={id} className=" text-muted-foreground">
           {busy ? "Working" : on ? "On" : "Off"}
         </Label>
@@ -83,6 +86,7 @@ export default function Workflow({ name, id, description, publish }: Props) {
           onCheckedChange={onPublishFlow}
           className="data-[state=checked]:bg-sun"
         />
+        </div>
       </div>
     </Card>
   );

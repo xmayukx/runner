@@ -12,7 +12,7 @@ export default async function DashboardPage() {
   const today = new Date(new Date().toISOString().slice(0, 10)).getTime();
   const [runs, published] = await Promise.all([
     db.run.findMany({
-      where: { userId, createdAt: { gte: new Date(today - 6 * DAY) } },
+      where: { userId, createdAt: { gte: new Date(today - 6 * DAY) }, NOT: { triggerKey: { startsWith: "test-" } } },
       select: { createdAt: true, status: true, triggerKey: true, steps: { select: { status: true } } },
     }),
     db.workflows.count({ where: { userId, publish: true } }),

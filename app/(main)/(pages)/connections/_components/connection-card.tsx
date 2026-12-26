@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { ConnectionType } from "@/lib/types";
 import Image from "next/image";
 import React from "react";
+import DisconnectButton from "./disconnect-button";
 
 type Props = {
   type: ConnectionType;
@@ -18,6 +19,8 @@ type Props = {
   description: string;
   callback?: () => void;
   connected: {} & any;
+  /** Offer to disconnect. */
+  manage?: boolean;
 };
 
 export const ConnectionCard = ({
@@ -27,6 +30,7 @@ export const ConnectionCard = ({
   description,
   callback,
   connected,
+  manage,
 }: Props) => {
   return (
     <Card className=" flex flex-col lg:flex-row items-center lg:justify-between">
@@ -59,6 +63,7 @@ export const ConnectionCard = ({
             </Button>
           </a>
         )}
+        {manage && connected[type] && title !== "Google Drive" && <DisconnectButton app={title} />}
       </CardFooter>
     </Card>
   );

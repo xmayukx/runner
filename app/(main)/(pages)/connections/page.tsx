@@ -36,6 +36,7 @@ async function Page({ searchParams }: Props) {
               type={connection.title}
               icon={connection.image}
               connected={connections}
+              manage
             />
           ))}
         </section>

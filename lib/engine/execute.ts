@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { createNotionPage, sendDiscord, sendSlack } from "@/lib/integrations";
 import { returnCredit, takeCredit } from "./credits";
 import { planSteps } from "./graph";
+import { type FileInfo, fillTemplate, SAMPLE_FILE } from "./template";
 
 export const senders = { sendDiscord, sendSlack, createNotionPage };
 export type Senders = typeof senders;
@@ -47,7 +48,7 @@ export async function executeRun(runId: string, lastAttempt: boolean, send: Send
     const before = previous.get(step.id);
     if (before?.status === "succeeded") continue;
 
-    const action = await actionFor(step.type, userId, flow, send);
+    const action = await actionFor(step.type, userId, flow, send, run);
     if (typeof action === "string") {
       await record("skipped", action);
       continue;
@@ -134,30 +135,37 @@ type Flow = {
 };
 
 /** The send to perform, or the reason this block does nothing. */
-export async function actionFor(type: string, userId: string, flow: Flow, send: Senders) {
+export async function actionFor(
+  type: string,
+  userId: string,
+  flow: Flow,
+  send: Senders,
+  file: FileInfo = { ...SAMPLE_FILE, createdAt: new Date() },
+) {
+  const fill = (template: string) => fillTemplate(template, file, type);
   if (type === "Discord") {
     const hook = await db.discordWebhook.findFirst({ where: { userId } });
     if (!hook) return "Discord is not connected";
     if (!flow.discordTemplate) return "No message saved";
-    return () => send.sendDiscord(hook.url, flow.discordTemplate!);
+    return () => send.sendDiscord(hook.url, fill(flow.discordTemplate!));
   }
   if (type === "Slack") {
     const slack = await db.slack.findFirst({ where: { userId } });
     if (!slack) return "Slack is not connected";
     if (!flow.slackTemplate || !flow.slackChannels.length) return "No message or channel saved";
-    return () => send.sendSlack(slack.slackAccessToken, flow.slackChannels, flow.slackTemplate!);
+    return () => send.sendSlack(slack.slackAccessToken, flow.slackChannels, fill(flow.slackTemplate!));
   }
   if (type === "Notion") {
     const notion = await db.notion.findFirst({ where: { userId } });
     if (!notion) return "Notion is not connected";
     if (!flow.notionTemplate) return "No content saved";
-    return () => send.createNotionPage(notion.databaseId, notion.accessToken, readTemplate(flow.notionTemplate!));
+    return () => send.createNotionPage(notion.databaseId, notion.accessToken, fill(readTemplate(flow.notionTemplate!)));
   }
   return `${type} blocks do nothing yet`;
 }
 
 // templates are stored either as plain text or as a JSON string
-function readTemplate(template: string): string {
+export function readTemplate(template: string): string {
   try {
     const value = JSON.parse(template);
     return typeof value === "string" ? value : JSON.stringify(value);
