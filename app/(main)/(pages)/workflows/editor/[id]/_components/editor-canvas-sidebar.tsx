@@ -1,26 +1,17 @@
 "use client";
 import ActivityFeed, { ListeningStatus } from "@/components/activity/activity-feed";
 import type { Activity } from "@/components/activity/use-activity";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CONNECTIONS, EditorCanvasDefaultCardTypes } from "@/lib/constants";
-import { fetchBotSlackChannels, onConnections, onDragStart } from "@/lib/editor-utils";
+import { EditorCanvasDefaultCardTypes } from "@/lib/constants";
 import { EditorCanvasTypes, EditorNodeType } from "@/lib/types";
-import { useNodeConnections } from "@/providers/connection-provider";
 import { useEditor } from "@/providers/editor-provider";
-import { useRunnerStore } from "@/store/store";
 import { X } from "lucide-react";
-import React, { useEffect } from "react";
+import React from "react";
+import BlockSettings from "./block-settings";
 import EditorCanvasIconHelper from "./editor-canvas-card-icon-helper";
-import RenderConnectionAccordion from "./render-connection-accordion";
-import RenderOutputAccordion from "./render-output-accordion";
 
 type Props = {
+  workflowId: string;
   nodes: EditorNodeType[];
   activity: Activity | null;
   activityError: boolean;
@@ -30,19 +21,9 @@ type Props = {
 // only the blocks the run engine can carry out
 const WORKING = ["Google Drive", "Discord", "Slack", "Notion"] as const;
 
-export default function EditorCanvasSidebar({ nodes, activity, activityError, onCloseSettings }: Props) {
+export default function EditorCanvasSidebar({ workflowId, nodes, activity, activityError, onCloseSettings }: Props) {
   const { state } = useEditor();
-  const { nodeConnection } = useNodeConnections();
-  const { googleFile, setSlackChannels } = useRunnerStore();
   const selected = state.editor.selectedNode;
-
-  useEffect(() => {
-    if (state) onConnections(nodeConnection, state, googleFile);
-  }, [state]);
-
-  useEffect(() => {
-    if (nodeConnection.slackNode.slackAccessToken) fetchBotSlackChannels(setSlackChannels);
-  }, [nodeConnection]);
 
   const blocks = WORKING.filter(
     (name) => EditorCanvasDefaultCardTypes[name].type === (nodes.length ? "Action" : "Trigger"),
@@ -72,7 +53,10 @@ export default function EditorCanvasSidebar({ nodes, activity, activityError, on
               <li
                 key={name}
                 draggable
-                onDragStart={(event) => onDragStart(event, name as EditorCanvasTypes)}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("application/reactflow", name);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
                 className="flex cursor-grab items-center gap-3 rounded-xl border bg-card p-3 hover:border-input"
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-input bg-accent">
@@ -102,24 +86,19 @@ export default function EditorCanvasSidebar({ nodes, activity, activityError, on
               <X className="size-4" />
             </button>
           </div>
-          <Accordion type="multiple" defaultValue={["message"]}>
-            <AccordionItem value="account">
-              <AccordionTrigger className="!no-underline">Accounts</AccordionTrigger>
-              <AccordionContent>
-                {CONNECTIONS.map((connection) => (
-                  <div key={connection.title}>
-                    <RenderConnectionAccordion connection={connection} state={state} />
-                  </div>
-                ))}
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="message">
-              <AccordionTrigger className="!no-underline">Message</AccordionTrigger>
-              <AccordionContent>
-                <RenderOutputAccordion state={state} nodeConnection={nodeConnection} />
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+          {selected.data.title === "Google Drive" ? (
+            <p className="text-sm text-muted-foreground">
+              Runner watches all of My Drive for new files. Listening starts when you turn the workflow on.
+            </p>
+          ) : ["Discord", "Slack", "Notion"].includes(selected.data.title) ? (
+            <BlockSettings
+              key={selected.data.title}
+              workflowId={workflowId}
+              type={selected.data.title as "Discord" | "Slack" | "Notion"}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">This block does not do anything yet.</p>
+          )}
         </div>
       )}
     </aside>

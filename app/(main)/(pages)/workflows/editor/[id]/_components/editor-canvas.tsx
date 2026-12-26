@@ -22,7 +22,10 @@ import EditorCanvasCardSingle from "./editor-canvas-card-single";
 import { isActive, useActivity } from "@/components/activity/use-activity";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { ArrowLeft, PanelRight } from "lucide-react";
+import { ArrowLeft, PanelRight, Play } from "lucide-react";
+import ConfirmDialog from "@/components/global/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { onTestRun } from "../_actions/block-settings";
 import Link from "next/link";
 import { NodeStatus } from "./activity-context";
 import { useToast } from "@/hooks/use-toast";
@@ -246,6 +249,22 @@ const EditorCanvas = (props: Props) => {
     setPublishing(false);
   };
 
+  const [testing, setTesting] = useState(false);
+  const [confirmTest, setConfirmTest] = useState(false);
+  const testRun = async () => {
+    setConfirmTest(false);
+    setTesting(true);
+    try {
+      if (!(await save())) throw new Error("Not saved");
+      const result = await onTestRun(id);
+      if (result.ok) setPanel(true);
+      toast({ title: result.ok ? "Test run started" : "Test not started", description: result.message });
+    } catch {
+      toast({ title: "Something went wrong", description: "Please try again." });
+    }
+    setTesting(false);
+  };
+
   useEffect(() => {
     setPanel(window.innerWidth >= 1000);
     onGetNodesEdges(id)
@@ -292,6 +311,23 @@ const EditorCanvas = (props: Props) => {
               {saveState === "saving" ? "Saving" : saveState === "error" ? "Not saved. Edit again to retry." : "Saved automatically"}
             </p>
           </div>
+          <Button
+            variant="outline"
+            className="h-9 gap-2"
+            onClick={() => setConfirmTest(true)}
+            disabled={testing || isWorkFlowLoading || loadFailed}
+          >
+            <Play className="size-4" />
+            {testing ? "Starting" : "Test run"}
+          </Button>
+          <ConfirmDialog
+            open={confirmTest}
+            onOpenChange={setConfirmTest}
+            title="Send a test run?"
+            description="This really sends your saved messages to the connected apps, using a sample file. Each one costs a credit."
+            action="Send test run"
+            onConfirm={testRun}
+          />
           <label className="flex h-9 items-center gap-2.5 rounded-lg border px-3 text-sm">
             {publishing ? "Working" : published ? "On" : "Off"}
             <Switch
@@ -343,6 +379,7 @@ const EditorCanvas = (props: Props) => {
           </div>
           <div className={cn("w-[360px] shrink-0 border-l bg-side", !panel && "hidden")}>
             <EditorCanvasSidebar
+              workflowId={id}
               nodes={nodes}
               activity={activity}
               activityError={activityError}

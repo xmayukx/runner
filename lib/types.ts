@@ -1,4 +1,3 @@
-import { ConnectionProviderProps } from "@/providers/connection-provider";
 import { EditorNode } from "@/providers/editor-provider";
 import { z } from "zod";
 
@@ -89,10 +88,6 @@ export type Connection = {
   title: ConnectionType;
   description: string;
   image: string;
-  connectionKey: keyof ConnectionProviderProps;
-  alwaysTrue?: boolean;
-  accessTokenKey?: string;
-  slackSpecial?: boolean;
 };
 
 export type EditorCanvasTypes =
@@ -159,9 +154,3 @@ export type EditorActions =
       };
     };
 
-export const nodeMapper: Record<string, string> = {
-  Notion: "notionNode",
-  Slack: "slackNode",
-  Discord: "discordNode",
-  "Google Drive": "googleNode",
-};

@@ -13,8 +13,8 @@ export default async function Workflows({}: Props) {
         <div className="flex flex-col gap-4">
           <MoreCredits />
           {workflows?.length ? (
-            workflows.map((workflow, key) => (
-              <Workflow key={key} {...workflow} />
+            workflows.map((workflow) => (
+              <Workflow key={workflow.id} {...workflow} />
             ))
           ) : (
             <div className=" text-center mt-28 text-muted-foreground">
