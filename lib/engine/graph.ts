@@ -14,6 +14,11 @@ function parseList(json: string | null): any[] {
   }
 }
 
+/** The Drive folder the trigger is limited to, or null for the whole Drive. */
+export function watchedFolder(nodesJson: string | null): string | null {
+  return parseList(nodesJson).find((n) => n.type === "Google Drive")?.data?.metadata?.folder?.id ?? null;
+}
+
 /**
  * The blocks reachable from the trigger, parents always before children.
  * Without a trigger block, the unconnected starting blocks act as one.

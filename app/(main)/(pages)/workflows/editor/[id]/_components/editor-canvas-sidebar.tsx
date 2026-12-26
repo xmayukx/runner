@@ -7,10 +7,10 @@ import { EditorCanvasTypes, EditorNodeType } from "@/lib/types";
 import { useEditor } from "@/providers/editor-provider";
 import { X } from "lucide-react";
 import React from "react";
-import type { Rule } from "@/lib/engine/rules";
 import AlertSetting from "./alert-setting";
 import BlockSettings from "./block-settings";
 import ConditionSettings from "./condition-settings";
+import DriveSettings from "./drive-settings";
 import EditorCanvasIconHelper from "./editor-canvas-card-icon-helper";
 
 type Props = {
@@ -19,15 +19,17 @@ type Props = {
   activity: Activity | null;
   activityError: boolean;
   onCloseSettings: () => void;
-  onRuleChange: (nodeId: string, rule: Rule) => void;
+  onSettingChange: (nodeId: string, patch: Record<string, unknown>) => void;
 };
 
 // only the blocks the run engine can carry out
 const WORKING = ["Google Drive", "Condition", "Discord", "Slack", "Notion"] as const;
 
-export default function EditorCanvasSidebar({ workflowId, nodes, activity, activityError, onCloseSettings, onRuleChange }: Props) {
+export default function EditorCanvasSidebar({ workflowId, nodes, activity, activityError, onCloseSettings, onSettingChange }: Props) {
   const { state } = useEditor();
   const selected = state.editor.selectedNode;
+  // read from `nodes`: the selection is a copy taken when the block was clicked
+  const settings = nodes.find((n) => n.id === selected.id)?.data.metadata;
 
   const blocks = WORKING.filter(
     (name) => EditorCanvasDefaultCardTypes[name].type === (nodes.length ? "Action" : "Trigger"),
@@ -92,14 +94,15 @@ export default function EditorCanvasSidebar({ workflowId, nodes, activity, activ
             </button>
           </div>
           {selected.data.title === "Google Drive" ? (
-            <p className="text-sm text-muted-foreground">
-              Runner watches all of My Drive for new files. Listening starts when you turn the workflow on.
-            </p>
+            <DriveSettings
+              key={selected.id}
+              folder={settings?.folder}
+              onChange={(folder) => onSettingChange(selected.id, { folder })}
+            />
           ) : selected.data.title === "Condition" ? (
-            // read from `nodes`: the selection is a copy taken when the block was clicked
             <ConditionSettings
-              rule={nodes.find((n) => n.id === selected.id)?.data.metadata?.rule}
-              onChange={(rule) => onRuleChange(selected.id, rule)}
+              rule={settings?.rule}
+              onChange={(rule) => onSettingChange(selected.id, { rule })}
             />
           ) : ["Discord", "Slack", "Notion"].includes(selected.data.title) ? (
             <BlockSettings

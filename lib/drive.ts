@@ -24,7 +24,7 @@ export async function listDriveChanges(clerkId: string) {
     const { data } = await drive.changes.list({
       pageToken,
       fields:
-        "nextPageToken,newStartPageToken,changes(fileId,removed,file(name,mimeType,createdTime,trashed,webViewLink))",
+        "nextPageToken,newStartPageToken,changes(fileId,removed,file(name,mimeType,createdTime,trashed,webViewLink,parents))",
     });
     return data;
   };

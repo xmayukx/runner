@@ -41,7 +41,9 @@ function EditorCanvasCardSingle({ data }: { data: EditorCanvasCardType }) {
           <span className="block text-sm font-semibold">{data.title}</span>
           <span className="block text-xs text-muted-foreground">
             {data.type === "Google Drive"
-              ? "When a new file is added"
+              ? data.metadata?.folder
+                ? `New files in ${data.metadata.folder.name}`
+                : "When a new file is added"
               : data.type === "Condition"
                 ? (describeRule(data.metadata?.rule) ?? "Click to set a rule")
                 : data.description}
