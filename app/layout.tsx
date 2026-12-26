@@ -21,7 +21,8 @@ export default function RootLayout({
     <ClerkProvider
       publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
     >
-      <html lang="en">
+      {/* the theme script sets the class on <html> before React loads; this covers that tag only */}
+      <html lang="en" suppressHydrationWarning>
         <body className={`${lausanne.className}`}>
           <ThemeProvider
             attribute="class"
