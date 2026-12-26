@@ -2,10 +2,12 @@
 
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
+import { returnCredit, takeCredit } from "@/lib/engine/credits";
 import { readTemplate } from "@/lib/engine/execute";
 import { readiness } from "@/lib/engine/readiness";
 import { SAMPLE_FILE } from "@/lib/engine/template";
 import { inngest } from "@/lib/inngest";
+import { postWebhook } from "@/lib/integrations";
 import { requireUserId } from "@/lib/session";
 
 /** What a block's settings panel shows. No credentials leave the server. */
@@ -48,5 +50,23 @@ export async function onTestRun(workflowId: string) {
     await db.run.delete({ where: { id: run.id } });
     return { ok: false, message: "Could not start the test run. Try again." };
   }
-  return { ok: true, message: "Follow it in the Activity panel" };
+  return { ok: true, message: "Watch the blocks, or open Runs" };
+}
+
+/** Sends made-up file details to an address. Costs a credit, like any send. */
+export async function onTestWebhook(url: string) {
+  const userId = await requireUserId();
+  if (!url.startsWith("https://")) return { ok: false, message: "The address must start with https://" };
+  if (!(await takeCredit(userId))) return { ok: false, message: "No credits left" };
+  try {
+    await postWebhook(url, {
+      file_name: SAMPLE_FILE.fileName,
+      file_link: SAMPLE_FILE.fileUrl,
+      date: new Date().toISOString(),
+    });
+    return { ok: true, message: "Your address accepted it" };
+  } catch (error) {
+    await returnCredit(userId);
+    return { ok: false, message: error instanceof Error ? error.message.slice(0, 200) : "Not sent" };
+  }
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export type ActivityStep = { nodeId: string; type: string; status: string; detail: string | null };
+export type ActivityStep = { nodeId: string; type: string; status: string; detail: string | null; durationMs: number | null };
 export type ActivityRun = {
   id: string;
   workflowId: string;
@@ -18,7 +18,7 @@ export type Activity = { published: number; listening: boolean; runs: ActivityRu
 export const isActive = (status: string) => ["queued", "running", "retrying"].includes(status);
 
 /** Polls while the tab is visible: quickly while something is running. */
-export function useActivity() {
+export function useActivity(workflowId?: string) {
   const [data, setData] = useState<Activity | null>(null);
   const [error, setError] = useState(false);
 
@@ -33,7 +33,7 @@ export function useActivity() {
       let delay = 4000;
       if (document.visibilityState === "visible") {
         try {
-          const res = await fetch("/api/activity", { cache: "no-store" });
+          const res = await fetch(workflowId ? `/api/activity?workflow=${workflowId}` : "/api/activity", { cache: "no-store" });
           if (!res.ok) throw new Error(String(res.status));
           const next: Activity = await res.json();
           if (stopped) return;
@@ -54,7 +54,7 @@ export function useActivity() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", load);
     };
-  }, []);
+  }, [workflowId]);
 
   return { data, error };
 }

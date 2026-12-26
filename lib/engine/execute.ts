@@ -4,7 +4,10 @@ import { alertFailure } from "./alerts";
 import { returnCredit, takeCredit } from "./credits";
 import { type GraphStep, planSteps, type Settings } from "./graph";
 import { checkRule } from "./rules";
+import { readTemplate } from "./execute-text";
 import { type FileInfo, fillTemplate, SAMPLE_FILE } from "./template";
+
+export { readTemplate };
 
 const TURNED_OFF = "Workflow was turned off";
 
@@ -41,11 +44,11 @@ export async function executeRun(runId: string, lastAttempt: boolean, send: Send
   });
 
   for (const [position, step] of plan.entries()) {
-    const record = (status: string, detail: string | null, charged = false) =>
+    const record = (status: string, detail: string | null, charged = false, durationMs: number | null = null) =>
       db.runStep.upsert({
         where: { runId_nodeId: { runId, nodeId: step.id } },
-        create: { runId, nodeId: step.id, type: step.type, position, status, detail, charged },
-        update: { status, detail, charged, position },
+        create: { runId, nodeId: step.id, type: step.type, position, status, detail, charged, durationMs },
+        update: { status, detail, charged, position, durationMs },
       });
 
     if (step.parents.some((p) => blocked.has(p))) {
@@ -140,9 +143,10 @@ export async function executeRun(runId: string, lastAttempt: boolean, send: Send
       continue;
     }
 
+    const started = Date.now();
     try {
       await action();
-      await record("succeeded", null, true);
+      await record("succeeded", null, true, Date.now() - started);
     } catch (error) {
       blocked.add(step.id);
       failed = true;
@@ -256,14 +260,4 @@ export async function actionFor(
     return () => send.postWebhook(settings.url!, body);
   }
   return `${type} blocks do nothing yet`;
-}
-
-// templates are stored either as plain text or as a JSON string
-export function readTemplate(template: string): string {
-  try {
-    const value = JSON.parse(template);
-    return typeof value === "string" ? value : JSON.stringify(value);
-  } catch {
-    return template;
-  }
 }

@@ -179,6 +179,8 @@ model RunStep {
   status   String // waiting | sending | succeeded | failed | skipped
   detail   String?
   charged  Boolean @default(false)
+  // how long the send took
+  durationMs Int?
 
   @@unique([runId, nodeId])
 }
