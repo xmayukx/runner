@@ -1,3 +1,4 @@
+import Link from "next/link";
 import React from "react";
 import Workflow from "./workflow";
 import { onGetWorkflows } from "../_actions/workflow-connections";
@@ -18,7 +19,10 @@ export default async function Workflows({}: Props) {
             ))
           ) : (
             <div className=" text-center mt-28 text-muted-foreground">
-              No workflows found
+              No workflows yet.{" "}
+              <Link href="/templates" className="text-foreground underline">
+                Start from a template
+              </Link>
             </div>
           )}
         </div>

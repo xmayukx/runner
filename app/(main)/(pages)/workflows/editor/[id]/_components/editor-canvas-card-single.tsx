@@ -1,5 +1,6 @@
 "use client";
 import { blockSummary } from "@/lib/blocks";
+import { EditorCanvasDefaultCardTypes } from "@/lib/constants";
 import { EditorCanvasCardType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useEditor } from "@/providers/editor-provider";
@@ -41,7 +42,7 @@ function EditorCanvasCardSingle({ data }: { data: EditorCanvasCardType }) {
         <span className="min-w-0">
           <span className="block text-sm font-semibold">{data.title}</span>
           <span className="block text-xs text-muted-foreground">
-            {blockSummary(data.type, data.metadata) ?? data.description}
+            {blockSummary(data.type, data.metadata) ?? (data.description || EditorCanvasDefaultCardTypes[data.type]?.description)}
           </span>
         </span>
       </div>

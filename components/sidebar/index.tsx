@@ -8,6 +8,7 @@ import {
   Activity,
   CreditCard,
   LayoutGrid,
+  LayoutTemplate,
   PanelLeft,
   Plug,
   Settings,
@@ -24,6 +25,7 @@ const groups = [
     items: [
       { name: "Dashboard", href: "/dashboard", icon: LayoutGrid },
       { name: "Workflows", href: "/workflows", icon: Workflow },
+      { name: "Templates", href: "/templates", icon: LayoutTemplate },
       { name: "Runs", href: "/logs", icon: Activity },
     ],
   },

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { buildTemplate, TEMPLATES } from "@/lib/templates";
 
 // every query carries the owner, so another user's workflow id does nothing
 
@@ -10,6 +11,15 @@ export async function renameWorkflow(userId: string, id: string, name: string, d
     data: { name: trimmed, description: description.trim().slice(0, 200) },
   });
   return count === 1;
+}
+
+/** A new, switched-off workflow from a ready-made one. Returns its id. */
+export async function createFromTemplate(userId: string, templateId: string, offset: number) {
+  const template = TEMPLATES.find((t) => t.id === templateId);
+  // the offset comes from the browser; real ones are within a day
+  if (!template || !Number.isInteger(offset) || Math.abs(offset) > 1440) return null;
+  const { id } = await db.workflows.create({ data: { userId, ...buildTemplate(template, offset) } });
+  return id;
 }
 
 /** A copy that starts switched off. */
