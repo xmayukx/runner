@@ -29,7 +29,7 @@
     "@react-three/drei": "^10",
     "@react-three/fiber": "^9.8.2",
     "@xyflow/react": "^12.2.1",
-    "axios": "^1.7.7",
+    "axios": "^1.23.0",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -63,14 +63,17 @@
     "@types/uuid": "^10.0.0",
     "eslint": "^8",
     "eslint-config-next": "^15.5.31",
-    "postcss": "^8",
+    "postcss": "^8.5.35",
     "prettier": "3.3.3",
     "prisma": "^5.18.0",
     "tailwindcss": "^3.4.1",
     "typescript": "~5.9.3",
-    "vitest": "^2.1.9"
+    "vitest": "^4.1.11"
   },
   "engines": {
     "node": "22.x"
+  },
+  "overrides": {
+    "postcss": "$postcss"
   }
 }
