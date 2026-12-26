@@ -1,13 +1,7 @@
 "use client";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import RouteChips from "@/components/global/route-chips";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import Image from "next/image";
 import Link from "next/link";
 import React, { useState } from "react";
 import WorkflowMenu from "./workflow-menu";
@@ -19,9 +13,10 @@ type Props = {
   description: string;
   id: string;
   publish: boolean | null;
+  types: string[];
 };
 
-export default function Workflow({ name, id, description, publish }: Props) {
+export default function Workflow({ name, id, description, publish, types }: Props) {
   const [on, setOn] = useState(!!publish);
   const [busy, setBusy] = useState(false);
 
@@ -41,53 +36,21 @@ export default function Workflow({ name, id, description, publish }: Props) {
   };
 
   return (
-    <Card className=" flex w-full items-center justify-between">
-      <CardHeader className=" flex flex-col gap-4">
-        <Link href={`/workflows/editor/${id}`}>
-          <div className=" flex  gap-2">
-            <Image
-              src={"/googleDrive.png"}
-              height={30}
-              width={30}
-              className="object-contain"
-              alt="Google Drive"
-            />
-            <Image
-              src={"/notion.png"}
-              height={30}
-              width={30}
-              className="object-contain"
-              alt="notion"
-            />
-            <Image
-              src={"/discord.png"}
-              height={30}
-              width={30}
-              className="object-contain"
-              alt="discord"
-            />
-          </div>
-          <div className="">
-            <CardTitle className=" text-lg">{name}</CardTitle>
-            <CardDescription>{description}</CardDescription>
-          </div>
+    <li className="flex items-center gap-3 p-4">
+      <div className="min-w-0 flex-1">
+        <Link href={`/workflows/editor/${id}`} className="block font-medium hover:underline">
+          {name}
         </Link>
-      </CardHeader>
-      <div className="flex items-center gap-4 p-4">
-        <WorkflowMenu id={id} name={name} description={description} />
-        <div className="flex flex-col items-center gap-2">
-        <Label htmlFor={id} className=" text-muted-foreground">
-          {busy ? "Working" : on ? "On" : "Off"}
-        </Label>
-        <Switch
-          id={id}
-          checked={on}
-          disabled={busy}
-          onCheckedChange={onPublishFlow}
-          className="data-[state=checked]:bg-sun"
-        />
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+        <div className="mt-2">
+          {types.length ? <RouteChips types={types} /> : <p className="text-xs text-muted-foreground">No blocks yet</p>}
         </div>
       </div>
-    </Card>
+      <Label htmlFor={id} className="hidden text-muted-foreground sm:block">
+        {busy ? "Working" : on ? "On" : "Off"}
+      </Label>
+      <Switch id={id} aria-label={`${name} on`} checked={on} disabled={busy} onCheckedChange={onPublishFlow} />
+      <WorkflowMenu id={id} name={name} description={description} />
+    </li>
   );
 }

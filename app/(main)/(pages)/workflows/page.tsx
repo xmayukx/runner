@@ -1,18 +1,12 @@
-import { SecondayHeader } from "@/components/global/secondary-header";
+import { Page } from "@/components/global/page";
 import React from "react";
-import WorkflowButton from "./_components/workflow-button";
 import Workflows from "./_components";
+import WorkflowButton from "./_components/workflow-button";
 
-function page() {
+export default function WorkflowsPage() {
   return (
-    <div className=" flex flex-col relative">
-      <SecondayHeader>
-        Workflows
-        <WorkflowButton />
-      </SecondayHeader>
+    <Page title="Workflows" description="Turn one on and it watches your Drive." actions={<WorkflowButton />}>
       <Workflows />
-    </div>
+    </Page>
   );
 }
-
-export default page;

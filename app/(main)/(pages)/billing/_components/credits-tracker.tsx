@@ -1,31 +1,18 @@
-import React from "react";
 import { Progress } from "@/components/ui/progress";
-import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import React from "react";
 
-type Props = {
-  credits: number;
-  tier: string;
-};
-
-const CreditTracker = ({ credits, tier }: Props) => {
+export default function CreditTracker({ credits, tier }: { credits: string; tier: string }) {
+  const limit = tier === "Free" ? 10 : tier === "Pro" ? 100 : null;
+  const left = Number(credits);
   return (
-    <div className="p-6">
-      <Card className="p-6">
-        <CardContent className="flex flex-col gap-6">
-          <CardTitle className="font-light">Credit Tracker</CardTitle>
-          <Progress
-            value={tier == "Free" ? credits * 10 : credits}
-            className="w-full"
-          />
-          <div className="flex justify-end">
-            <p>
-              {credits}/{tier == "Free" ? 10 : 100}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <section className="rounded-xl border bg-card p-4">
+      <p className="text-sm text-muted-foreground">{tier ? `${tier} plan` : "Your plan"}</p>
+      <p className="text-2xl font-semibold tabular-nums">
+        {limit ? `${credits || 0} of ${limit} credits left` : `${credits} credits`}
+      </p>
+      {limit && Number.isFinite(left) && (
+        <Progress aria-label="Credits left" value={(left / limit) * 100} className="mt-3 h-2 [&>div]:bg-muted-foreground" />
+      )}
+    </section>
   );
-};
-
-export default CreditTracker;
+}

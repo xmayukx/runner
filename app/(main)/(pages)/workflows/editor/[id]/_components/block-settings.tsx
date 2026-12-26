@@ -154,7 +154,7 @@ export default function BlockSettings({ workflowId, type }: { workflowId: string
           Send test
         </Button>
       </div>
-      {current !== saved && <p className="text-xs text-sun">Not saved yet. Runs use the saved message.</p>}
+      {current !== saved && <p className="text-xs text-foreground">Not saved yet. Runs use the saved message.</p>}
     </div>
   );
 }

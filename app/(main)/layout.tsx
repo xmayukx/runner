@@ -14,7 +14,7 @@ const Layout = async ({ children }: Props) => {
   return (
     <ModalProvider>
       {/* <NotificationBar /> */}
-      <div className={`${geist.className} flex h-screen overflow-hidden`}>
+      <div className={`${geist.className} flex h-dvh flex-col overflow-hidden md:flex-row`}>
         <Sidebar />
         <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
       </div>

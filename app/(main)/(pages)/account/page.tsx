@@ -1,40 +1,25 @@
-import ProfileForm from "@/components/forms/profile-form";
-import React from "react";
-import ProfilePicture from "./_components/profile-picture";
+import { Page } from "@/components/global/page";
 import { db } from "@/lib/db";
-import { auth, currentUser } from "@clerk/nextjs/server";
-import { User } from "@/lib/types";
+import { requireUserId } from "@/lib/session";
+import Image from "next/image";
+import React from "react";
 
-async function Page() {
-  const authUser = await currentUser();
-  if (!authUser) {
-    return null;
-  }
-  const user: User | null = await db.user.findUnique({
-    where: { clerkId: authUser.id },
-  });
-
-  if (!user) {
-    return null;
-  }
+export default async function AccountPage() {
+  const clerkId = await requireUserId();
+  const user = await db.user.findUnique({ where: { clerkId } });
+  if (!user) return null;
 
   return (
-    <div className=" flex flex-col gap-4 ">
-      <h1 className=" sticky top-0 z-[10] flex items-center justify-between border-b bg-background/50 p-6 text-4xl backdrop-blur-lg">
-        <span>Account</span>
-      </h1>
-      <div className=" flex flex-col gap-10 p-6">
-        <div>
-          <h2 className=" text-2xl font-bold">User Profile</h2>
-          <p className=" text-base text-white/50">
-            Account information of the user
-          </p>
-        </div>
-        <ProfilePicture userImage={user?.profileImage || ""} />
-        <ProfileForm user={user} />
-      </div>
-    </div>
+    <Page title="Settings" description="These details come from your sign-in account." className="max-w-2xl">
+      <section className="flex items-center gap-4 rounded-xl border bg-card p-4">
+        {user.profileImage && <Image src={user.profileImage} alt="" width={64} height={64} className="rounded-full" />}
+        <dl className="min-w-0 text-sm">
+          <dt className="text-muted-foreground">Name</dt>
+          <dd className="truncate">{user.name || "Not set"}</dd>
+          <dt className="pt-2 text-muted-foreground">Email</dt>
+          <dd className="truncate">{user.email}</dd>
+        </dl>
+      </section>
+    </Page>
   );
 }
-
-export default Page;

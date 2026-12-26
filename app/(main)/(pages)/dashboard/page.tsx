@@ -1,3 +1,4 @@
+import { Empty, Page } from "@/components/global/page";
 import { db } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import Link from "next/link";
@@ -41,11 +42,7 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Last 7 days, by UTC date</p>
-      </div>
+    <Page title="Dashboard" description="Last 7 days, by UTC date">
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <li key={s.label} className="rounded-xl border bg-card p-4">
@@ -62,11 +59,11 @@ export default async function DashboardPage() {
           outcomes={{ sent, failed, skipped: count("skipped") }}
         />
       ) : (
-        <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+        <Empty>
           No runs in the last 7 days. <Link href="/workflows" className="text-foreground underline">Turn a workflow on</Link> and
           add a file to your Drive.
-        </p>
+        </Empty>
       )}
-    </div>
+    </Page>
   );
 }

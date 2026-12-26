@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import React from "react";
 
 type Props = {
@@ -7,53 +8,40 @@ type Props = {
   tier: string;
 };
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+const PLANS: Record<string, { rank: number; price: string; credits: string; about: string }> = {
+  Free: { rank: 0, price: "Free", credits: "10 credits", about: "Enough to try a workflow or two." },
+  Pro: { rank: 1, price: "$19.99 a month", credits: "100 credits", about: "For workflows that run every day." },
+};
 
 export const SubscriptionCard = ({ onPayment, products, tier }: Props) => {
-  console.log(products);
+  const current = PLANS[tier]?.rank ?? (tier === "Unlimited" ? 2 : 0);
+  const sorted = [...(products ?? [])]
+    .filter((p) => PLANS[p.name])
+    .sort((a, b) => PLANS[a.name].rank - PLANS[b.name].rank);
   return (
-    <section className="flex w-full justify-center md:flex-row flex-col gap-6">
-      {products &&
-        products.map((product: any) => (
-          <Card className="p-3" key={product.id}>
-            <CardHeader>
-              <CardTitle>{product.name}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <CardDescription>
-                {product.name === "Pro"
-                  ? "Experience a monthly surge of credits to supercharge your automation efforts. Ideal for small to medium-sized projects seeking consistent support."
-                  : product.name === "Free" &&
-                    "Get a monthly wave of credits to automate your tasks with ease. Perfect for starters looking to dip their toes into Runner's automation capabilities."}
-              </CardDescription>
-              <div className="flex justify-between">
-                <p>{product.name === "Free" ? "10" : "100"} credits</p>
-                <p className="font-bold">
-                  {product.name === "Free" ? "Free" : "$19.99"}/mo
-                </p>
-              </div>
-              {product.name === tier ? (
-                <Button disabled variant="outline">
-                  Active
-                </Button>
-              ) : (
-                <Button
-                  onClick={() => onPayment(product.default_price)}
-                  variant="outline"
-                >
-                  Purchase
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-    </section>
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {sorted.map((product) => {
+        const plan = PLANS[product.name];
+        return (
+          <li key={product.id} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+            <div>
+              <h2 className="font-medium">{product.name}</h2>
+              <p className="text-sm text-muted-foreground">{plan.about}</p>
+            </div>
+            <p className="flex justify-between gap-2 text-sm">
+              <span>{plan.credits}</span>
+              <span className="font-semibold">{plan.price}</span>
+            </p>
+            {plan.rank > current ? (
+              <Button onClick={() => onPayment(product.default_price)}>Upgrade to {product.name}</Button>
+            ) : (
+              <p className="flex h-10 items-center text-sm text-muted-foreground">
+                {plan.rank === current ? "Your current plan" : "Included in your plan"}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 };

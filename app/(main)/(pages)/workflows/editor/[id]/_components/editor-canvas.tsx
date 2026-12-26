@@ -335,7 +335,6 @@ const EditorCanvas = (props: Props) => {
               checked={published}
               disabled={publishing || isWorkFlowLoading || loadFailed}
               onCheckedChange={onToggle}
-              className="data-[state=checked]:bg-sun"
             />
           </label>
           <button
