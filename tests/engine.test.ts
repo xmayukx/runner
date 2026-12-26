@@ -7,6 +7,8 @@ import { planSteps } from "@/lib/engine/graph";
 import { fillTemplate } from "@/lib/engine/template";
 import { checkRule } from "@/lib/engine/rules";
 import { folderPaths } from "@/lib/folders";
+import { buildTemplate, TEMPLATES } from "@/lib/templates";
+import { createFromTemplate } from "@/lib/workflows";
 import { queueDigests } from "@/lib/engine/digest";
 import { queueHookRun } from "@/lib/engine/hooks";
 import { isPublicAddress, safePost } from "@/lib/safe-post";
@@ -516,5 +518,28 @@ describe("webhooks", () => {
     expect(isPublicAddress("2606:4700::1111")).toBe(true);
     for (const url of ["http://example.com", "https://127.0.0.1/", "https://[::1]/", "https://localhost/", "https://2130706433/", "ftp://x"])
       await expect(safePost(url, {})).rejects.toThrow();
+  });
+});
+
+describe("templates", () => {
+  it("builds each one as a chain the engine can run", () => {
+    for (const template of TEMPLATES) {
+      const flow = buildTemplate(template, 0);
+      expect(planSteps(flow.nodes, flow.edges).map((s) => s.type)).toEqual(template.blocks.map((b) => b.type));
+    }
+  });
+
+  it("stores the digest time in UTC without changing the template", () => {
+    const morning = TEMPLATES.find((t) => t.id === "morning")!;
+    const at = () => planSteps(buildTemplate(morning, -330).nodes, buildTemplate(morning, -330).edges)[0].at;
+    expect([at(), at()]).toEqual([210, 210]); // 9:00 in India
+  });
+
+  it("creates a switched-off workflow for the user", async () => {
+    await makeUser("u1");
+    const id = await createFromTemplate("u1", "announce", 0);
+    const flow = await db.workflows.findUniqueOrThrow({ where: { id: id! } });
+    expect([flow.userId, flow.publish, flow.discordTemplate?.startsWith("New file")]).toEqual(["u1", false, true]);
+    expect(await createFromTemplate("u1", "nope", 0)).toBeNull();
   });
 });
