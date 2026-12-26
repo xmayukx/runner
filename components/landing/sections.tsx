@@ -3,7 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { pricing } from "@/lib/constants";
 import { MediaSlot } from "./media-slot";
-import { demoVideo, screenshots } from "./media";
+import ConnectionsScene from "./scenes/connections-scene";
+import EditorScene from "./scenes/editor-scene";
+import RunsScene from "./scenes/runs-scene";
+import WorkflowsScene from "./scenes/workflows-scene";
+import { demoVideo } from "./media";
 
 export function Nav({ cta, signedIn }: { cta: string; signedIn: boolean }) {
   return (
@@ -31,16 +35,16 @@ export function Nav({ cta, signedIn }: { cta: string; signedIn: boolean }) {
 }
 
 export function Showcase({ display }: { display: string }) {
-  const [editor, connections, workflows, billing] = screenshots;
   return (
     <section id="demo" className="bg-[#F3F4FF] px-5 pb-28 pt-24 text-[#0B0F3B] md:px-[6vw]">
       <h2 className={`${display} text-5xl font-semibold leading-[0.95] md:text-7xl`}>See it run</h2>
       <MediaSlot media={demoVideo} className="mt-10 aspect-video" />
-      <div className="mt-16 grid gap-6 md:grid-cols-6">
-        <MediaSlot media={editor} className="h-80 md:col-span-4 md:h-[30rem]" />
-        <MediaSlot media={connections} className="h-80 md:col-span-2 md:h-[30rem]" />
-        <MediaSlot media={workflows} className="h-80 md:col-span-2" />
-        <MediaSlot media={billing} className="h-80 md:col-span-4" />
+      {/* side by side only when there is room; a third of a tablet is too narrow */}
+      <div className="mt-16 grid gap-6 lg:grid-cols-6">
+        <EditorScene className="h-[39rem] md:h-[30rem] lg:col-span-4" />
+        <ConnectionsScene className="h-[32rem] md:h-[30rem] lg:col-span-2" />
+        <WorkflowsScene className="h-[30rem] lg:col-span-2" />
+        <RunsScene className="h-[40rem] md:h-[30rem] lg:col-span-4" />
       </div>
     </section>
   );
