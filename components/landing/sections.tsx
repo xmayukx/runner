@@ -93,6 +93,10 @@ export function Finish({ cta, display }: { cta: string; display: string }) {
           Mayukh Hazari
         </a>
       </p>
+      <p className="mt-3 flex justify-center gap-5 text-sm text-[#F3F4FF]/75">
+        <Link href="/privacy" className="underline">Privacy</Link>
+        <Link href="/terms" className="underline">Terms</Link>
+      </p>
       <p aria-hidden className={`${display} mt-6 translate-y-[18%] text-[26vw] font-semibold leading-none tracking-[-0.03em]`}>
         Runner
       </p>
